@@ -9,15 +9,15 @@
 **EN:** Essential modules for HTTP clients, logging, and core functionality.  
 **ES:** Módulos esenciales para clientes HTTP, logging y funcionalidad core.
 
-- **[ApiClient](ApiClient)** - Typed HTTP client with retries, localized errors, and custom fetch support
-- **[Logger](Logger)** - Structured logger with levels, namespaces, and transports for Node/browser
-- **[Profiler](Profiler)** - Profiler utilities and helpers
-- **[RetryPolicy](RetryPolicy)** - RetryPolicy utilities and helpers
-- **[ResponseValidator](ResponseValidator)** - ResponseValidator utilities and helpers
-- **[RequestCache](RequestCache)** - RequestCache utilities and helpers
-- **[RateLimiter](RateLimiter)** - RateLimiter utilities and helpers
-- **[RequestDeduplicator](RequestDeduplicator)** - RequestDeduplicator utilities and helpers
-- **[ErrorBoundary](ErrorBoundary)** - ErrorBoundary utilities and helpers
+- **[ApiClient](ApiClient)** - Typed HTTP client with retries, localized errors, and custom fetch support.
+- **[Logger](Logger)** - Structured logger with levels, namespaces, and transports for Node/browser.
+- **[Profiler](Profiler)** - Profiler utilities and helpers.
+- **[RetryPolicy](RetryPolicy)** - RetryPolicy utilities and helpers.
+- **[ResponseValidator](ResponseValidator)** - ResponseValidator utilities and helpers.
+- **[RequestCache](RequestCache)** - RequestCache utilities and helpers.
+- **[RateLimiter](RateLimiter)** - RateLimiter utilities and helpers.
+- **[RequestDeduplicator](RequestDeduplicator)** - RequestDeduplicator utilities and helpers.
+- **[ErrorBoundary](ErrorBoundary)** - ErrorBoundary utilities and helpers.
 
 ### Helper Modules / Módulos Helpers
 **EN:** Utility modules for common tasks like date manipulation, string processing, and validation.  
