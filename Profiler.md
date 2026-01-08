@@ -2,15 +2,15 @@
 
 > **Categoría:** Core | **[⬅️ Volver al índice](Home)**
 
-##### Clase `Profiler`
+#### Clase `Profiler`
 
 La clase `Profiler` es una solución sencilla para medir tiempos de ejecución mediante etiquetas. Puedes iniciar y finalizar secciones de código y, al finalizar, obtener un resumen de todas las mediciones realizadas.
 
 ### Características
 
-- **Mediciones etiquetadas**: `start(label)` inicia una medición con la etiqueta indicada y devuelve una función que puedes invocar para detenerla. También puedes llamar a `end(label)` para terminar la última medición con esa etiqueta【503156986249420†L0-L18】.
-- **Alta precisión**: utiliza `performance.now()` para calcular la diferencia de tiempo con precisión de milisegundos y microsegundos【503156986249420†L0-L18】.
-- **Resumen agregado**: `summary()` devuelve un array de objetos con la etiqueta, el número de ejecuciones, la duración total y la media. Ideal para imprimir con `console.table`【503156986249420†L0-L18】.
+- **Mediciones etiquetadas**: `start(label)` inicia una medición con la etiqueta indicada y devuelve una función que puedes invocar para detenerla. También puedes llamar a `end(label)` para terminar la última medición con esa etiqueta.
+- **Alta precisión**: utiliza `performance.now()` para calcular la diferencia de tiempo con precisión de milisegundos y microsegundos.
+- **Resumen agregado**: `summary()` devuelve un array de objetos con la etiqueta, el número de ejecuciones, la duración total y la media. Ideal para imprimir con `console.table`.
 - **Agrupación de mediciones**: si repites una etiqueta, el profiler acumula las duraciones para darte estadísticas útiles (suma total y promedio).
 
 ### Uso básico
@@ -45,7 +45,7 @@ Crea un cronómetro que registra el tiempo transcurrido desde su creación y ofr
 
 - `elapsed()` – devuelve el tiempo transcurrido en milisegundos hasta el momento de la llamada.
 - `stop()` – devuelve la duración total y detiene el cronómetro, evitando mediciones posteriores.
-- `log(context?)` – si pasas un `logger` y `namespace` en las opciones, registra la duración automáticamente utilizando el logger【694088459511938†L71-L84】.
+- `log(context?)` – si pasas un `logger` y `namespace` en las opciones, registra la duración automáticamente utilizando el logger.
 
 Opciones (`StopwatchOptions`) incluyen:
 
@@ -66,7 +66,7 @@ stopwatch.log({ id: 123 }); // registra con contexto adicional
 
 ### `withTiming(label, fn, options)`
 
-Ejecuta la función `fn` y devuelve su resultado, midiendo el tiempo de ejecución. Si proporcionas un `logger`, registra la duración de manera automática【694088459511938†L71-L84】. La función admite tanto funciones sincrónicas como asíncronas. La precisión y el namespace pueden configurarse mediante las opciones.
+Ejecuta la función `fn` y devuelve su resultado, midiendo el tiempo de ejecución. Si proporcionas un `logger`, registra la duración de manera automática. La función admite tanto funciones sincrónicas como asíncronas. La precisión y el namespace pueden configurarse mediante las opciones.
 
 ```ts
 const result = await withTiming("consulta API", () => fetchUser(userId), { logger, precision: 1 });
@@ -74,7 +74,7 @@ const result = await withTiming("consulta API", () => fetchUser(userId), { logge
 
 ### `measureSync` y `measureAsync`
 
-Devuelven un objeto con el resultado de la función y la duración en milisegundos. `measureSync` sirve para funciones sincrónicas, mientras que `measureAsync` sirve para promesas o funciones `async`【694088459511938†L104-L126】.
+Devuelven un objeto con el resultado de la función y la duración en milisegundos. `measureSync` sirve para funciones sincrónicas, mientras que `measureAsync` sirve para promesas o funciones `async`.
 
 ```ts
 const { result, ms } = measureSync("suma rápida", () => 1 + 1);
@@ -83,7 +83,7 @@ const { result: users, ms: duration } = await measureAsync("carga usuarios", () 
 
 ### `captureDebug`
 
-Función auxiliar que ejecuta `fn`, mide el tiempo y devuelve `{ result, ms }` sin realizar logs【694088459511938†L129-L138】. Útil para medir en pruebas o cuando no se quiere contaminar los logs.
+Función auxiliar que ejecuta `fn`, mide el tiempo y devuelve `{ result, ms }` sin realizar logs. Útil para medir en pruebas o cuando no se quiere contaminar los logs.
 
 ## Ejemplo completo
 
@@ -118,7 +118,7 @@ profiler.end("transformación");
 console.table(profiler.summary());
 ```
 
-En el ejemplo, el cronómetro se detiene y registra automáticamente gracias a `autoLog`, mientras que `withTiming` genera un log con la etiqueta y la duración. El `Profiler` acumula las mediciones por etiqueta y luego imprime un resumen tabular【411963301443954†L1739-L1755】.
+En el ejemplo, el cronómetro se detiene y registra automáticamente gracias a `autoLog`, mientras que `withTiming` genera un log con la etiqueta y la duración. El `Profiler` acumula las mediciones por etiqueta y luego imprime un resumen tabular.
 
 ## Buenas prácticas y consejos
 
