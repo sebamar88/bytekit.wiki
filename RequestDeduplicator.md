@@ -12,17 +12,17 @@ asegura que todos los consumidores compartan la misma respuesta.
 
 - **Deduplicación de peticiones en vuelo**. Cuando llamas a `execute` con la
   misma URL y opciones que una llamada anterior que aún no terminó, la
-  instancia retorna la misma `Promise` para ambos consumidores【379854245244525†L30-L43】. Una vez que la
-  promesa se resuelve o rechaza, se elimina del mapa interno【379854245244525†L45-L60】.
+  instancia retorna la misma `Promise` para ambos consumidores. Una vez que la
+  promesa se resuelve o rechaza, se elimina del mapa interno.
 - **Seguimiento de estadísticas**. Puedes obtener cuántas peticiones se han
-  deduplicado y el total de ejecuciones mediante `getStats()`【379854245244525†L64-L75】. También puedes
-  resetear estas estadísticas con `resetStats()`【379854245244525†L85-L90】.
+  deduplicado y el total de ejecuciones mediante `getStats()`. También puedes
+  resetear estas estadísticas con `resetStats()`.
 - **Peticiones en vuelo**. `getInFlightCount()` devuelve cuántas peticiones
-  siguen pendientes en ese momento【379854245244525†L79-L83】.
+  siguen pendientes en ese momento.
 - **Limpieza**. Con `clear()` eliminas todas las promesas en vuelo y
-  reinicias las estadísticas【379854245244525†L85-L90】.
+  reinicias las estadísticas.
 - **Claves personalizadas**. Por defecto, la clave es la URL y un string
-  ordenado de las opciones (query params)【379854245244525†L100-L112】, pero puedes pasar un
+  ordenado de las opciones (query params), pero puedes pasar un
   `keyGenerator` en el constructor para definir tu propia lógica de
   deduplicación (por ejemplo, ignorar ciertos parámetros).
 
@@ -51,21 +51,21 @@ consideran duplicadas.
 - **url**: la URL o identificador de la petición.
 - **fn**: una función que devuelve una `Promise<T>`. Sólo se ejecuta la
   primera vez que se llama con una clave; las llamadas duplicadas reciben
-  la misma promesa【614260958500236†L4-L20】.
+  la misma promesa.
 - **options**: parámetros adicionales (por ejemplo, query params) que se usan
   para generar la clave.
 
 Devuelve la `Promise` resultante. Si la función arroja un error, todas
-las llamadas duplicadas recibirán la misma excepción【614260958500236†L42-L65】.
+las llamadas duplicadas recibirán la misma excepción.
 
 ### `getStats()`
 
 Devuelve un objeto con tres propiedades: `deduplicated`, `total` y
-`deduplicationRate` (la proporción de deduplicadas sobre el total)【614260958500236†L67-L82】.
+`deduplicationRate` (la proporción de deduplicadas sobre el total).
 
 ### `getInFlightCount()`
 
-Devuelve el número de peticiones que todavía están pendientes【614260958500236†L84-L97】.
+Devuelve el número de peticiones que todavía están pendientes.
 
 ### `clear()`
 
@@ -97,7 +97,7 @@ console.log(result2);   // { id: 1 }
 ```
 
 En este ejemplo, la función `fn` sólo se ejecuta una vez a pesar de
-invocarse dos veces con la misma URL【614260958500236†L4-L20】.
+invocarse dos veces con la misma URL.
 
 ### Peticiones diferentes
 
@@ -142,7 +142,7 @@ console.log(callCount); // 1
 ```
 
 Aquí, aunque se pasan opciones distintas, ambas llamadas se consideran
-iguales gracias al generador de claves personalizado【614260958500236†L99-L120】.
+iguales gracias al generador de claves personalizado.
 
 ## Consejos y buenas prácticas
 
