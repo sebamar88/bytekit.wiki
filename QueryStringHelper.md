@@ -30,6 +30,7 @@
 ```typescript
 import { QueryStringHelper } from "bytekit";
 
+// 1. A partir de un Objeto Pleno (ES) / From a plain Object (EN)
 const result = QueryStringHelper.slugify({
   busqueda: "Zapatillas Azules",
   marca: ["nike", "adidas"],
@@ -40,6 +41,12 @@ console.log(result);
 // SE LIMPIARON LOS ESPACIOS, ACENTOS Y NULOS! (ES)
 // SPACES, NULLS AND ACCENTS PURGED GRACEFULLY! (EN)
 // "busqueda-zapatillas-azules-marca-nike-marca-adidas"
+
+// 2. A partir de un String simple directo (ES) / Direct simple usage (EN)
+const productSlug = QueryStringHelper.slugify("Pantalon jean negro!");
+
+console.log(productSlug);
+// "pantalon-jean-negro"
 ```
 
 ### 2. Serialización Profunda / Deep API Serialization
