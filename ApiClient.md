@@ -68,8 +68,11 @@ Crea una nueva instancia. Opciones disponibles:
 
 ### Métodos
 
-- **`get<T>(path, options?)` / `post<T>(path, options?)` / `put<T>(path, options?)` / `patch<T>(path, options?)` / `delete<T>(path, options?)`**  
-  Métodos convenientes que establecen el método HTTP y llaman a `request`.
+- **`get<T>(path, options?)` / `delete<T>(path, options?)`**  
+  Realizan solicitudes GET y DELETE respectivamente. Aceptan un objeto `options` de tipo `RequestOptions`.
+
+- **`post<T>(path, bodyOrOptions?)` / `put<T>(path, bodyOrOptions?)` / `patch<T>(path, bodyOrOptions?)`**  
+  Realizan solicitudes enviando datos. Ahora soportan dos formas de uso: pasando el cuerpo (Body) directamente (más intuitivo) o pasando el objeto completo `RequestOptions` para casos avanzados.
 
 - **`getList<T>(path, options?)`**  
   Realiza una solicitud GET con paginación (`page`, `limit`, `offset`),

@@ -20,33 +20,28 @@
 - **[ErrorBoundary](ErrorBoundary)** - ErrorBoundary utilities and helpers.
 
 ### Helper Modules / Módulos Helpers
-**EN:** Utility modules for common tasks like date manipulation, string processing, and validation.  
-**ES:** Módulos de utilidad para tareas comunes como manipulación de fechas, procesamiento de strings y validación.
+**EN:** Utility modules for common tasks like environment management, storage, file uploads, URLs, and streaming.  
+**ES:** Módulos de utilidad para tareas comunes como variables de entorno, almacenamiento, URLs, subidas de archivos  y streaming.
 
-- **[DateUtils](DateUtils)** - Safe date parsing, manipulation, and formatting utilities
-- **[StringUtils](StringUtils)** - Text processing utilities: slugify, capitalize, mask, interpolate
-- **[Validator](Validator)** - Validation utilities for emails, phones, passwords, and more
 - **[EnvManager](EnvManager)** - EnvManager utilities and helpers
-- **[StorageUtils](StorageUtils)** - StorageUtils utilities and helpers
+- **[StorageManager](StorageManager)** - Key-value browser storage with TTL and encryption
 - **[FileUploadHelper](FileUploadHelper)** - FileUploadHelper utilities and helpers
 - **[StreamingHelper](StreamingHelper)** - StreamingHelper utilities and helpers
 - **[WebSocketHelper](WebSocketHelper)** - WebSocketHelper utilities and helpers
-- **[ArrayUtils](ArrayUtils)** - Array manipulation utilities: chunk, flatten, unique, shuffle, zip
-- **[ObjectUtils](ObjectUtils)** - Object manipulation utilities: merge, pick, omit, flatten, groupBy
-- **[FormUtils](FormUtils)** - FormUtils utilities and helpers
-- **[TimeUtils](TimeUtils)** - TimeUtils utilities and helpers
+- **[QueryStringHelper](QueryStringHelper)** - Powerful object-to-query-string serialization
+- **[UrlSlugHelper](UrlSlugHelper)** - Generate SEO-friendly URL slugs
 
 ### Utility Modules / Módulos Utilities  
-**EN:** Advanced utilities for events, caching, compression, and specialized tasks.  
-**ES:** Utilidades avanzadas para eventos, caching, compresión y tareas especializadas.
+**EN:** Advanced utilities for events, caching, compression, diffing, and specialized tasks.  
+**ES:** Utilidades avanzadas para eventos, caching, compresión, diff y tareas especializadas.
 
 - **[EventEmitter](EventEmitter)** - EventEmitter utilities and helpers
 - **[DiffUtils](DiffUtils)** - DiffUtils utilities and helpers
 - **[PollingHelper](PollingHelper)** - PollingHelper utilities and helpers
 - **[CryptoUtils](CryptoUtils)** - Token/UUID generation, base64 encoding, hashing, and HMAC
-- **[PaginationHelper](PaginationHelper)** - PaginationHelper utilities and helpers
 - **[CacheManager](CacheManager)** - Multi-tier cache with TTL, LRU eviction, and statistics
 - **[CompressionUtils](CompressionUtils)** - CompressionUtils utilities and helpers
+- **[CircuitBreaker](CircuitBreaker)** - Circuit breaker utility for handling repeated failures
 
 ## 📖 Getting Started / Comenzando
 
@@ -63,11 +58,11 @@ yarn add bytekit
 ### Basic Usage / Uso Básico
 
 ```typescript
-import { ApiClient, DateUtils, StringUtils } from "bytekit";
+import { ApiClient, createApiClient } from "bytekit";
 
-const client = new ApiClient({ baseUrl: "https://api.example.com" });
-const formattedDate = DateUtils.format(new Date(), "es-AR");
-const slug = StringUtils.slugify("Hello World");
+const client = createApiClient({ baseUrl: "https://api.example.com" });
+// The response is safely validated and typed
+const user = await client.get("/users/1");
 ```
 
 ## 🔗 External Links / Enlaces Externos
