@@ -1,14 +1,14 @@
-# QueryStringHelper
+# UrlHelper
 
 > **Category:** Helper | **[⬅️ Back to index / Volver al índice](Home)**
 
 ---
 
 **🇺🇸 English:** 
-`QueryStringHelper` is a dedicated utility module focused on securely serializing complex, deeply nested JavaScript objects and array parameters, converting them robustly into correct URI query strings. Instead of struggling manually with `encodeURIComponent` loops inside string literals, the module parses structures flawlessly, retaining exact nested shapes for backends requiring bracket notation. Furthermore, it uniquely supports deep "Slugification" of objects directly into SEO-friendly, clean URL paths.
+`UrlHelper` is a dedicated utility module focused on securely serializing complex, deeply nested JavaScript objects and array parameters, converting them robustly into correct URI query strings. Instead of struggling manually with `encodeURIComponent` loops inside string literals, the module parses structures flawlessly, retaining exact nested shapes for backends requiring bracket notation. Furthermore, it uniquely supports deep "Slugification" of objects directly into SEO-friendly, clean URL paths.
    
 **🇪🇸 Español:**
-`QueryStringHelper` es un módulo de utilidad dedicado y centrado en serializar objetos de JavaScript complejos y anidados de forma segura, convirtiéndolos sólidamente a cadenas de consulta URIs correctas. En lugar de lidiar con `encodeURIComponent` mal hechos, el módulo procesa estructuras impecablemente, reteniendo las formas lógicas para los backends pesados. Y como joya del ecosistema, provee soporte nativo para hacer "Slugify" profundo convirtiendo objetos enteros de filtrado en Links SEO perfectamente semánticos.
+`UrlHelper` es un módulo de utilidad dedicado y centrado en serializar objetos de JavaScript complejos y anidados de forma segura, convirtiéndolos sólidamente a cadenas de consulta URIs correctas. En lugar de lidiar con `encodeURIComponent` mal hechos, el módulo procesa estructuras impecablemente, reteniendo las formas lógicas para los backends pesados. Y como joya del ecosistema, provee soporte nativo para hacer "Slugify" profundo convirtiendo objetos enteros de filtrado en Links SEO perfectamente semánticos.
 
 ---
 
@@ -28,10 +28,10 @@
 **EN:** Submitting arbitrary nested selected filter user objects generically generates immediately perfect clean, hyphenated semantic routing URIs.
 
 ```typescript
-import { QueryStringHelper } from "bytekit";
+import { UrlHelper } from "bytekit";
 
 // 1. A partir de un Objeto Pleno (ES) / From a plain Object (EN)
-const result = QueryStringHelper.slugify({
+const result = UrlHelper.slugify({
   busqueda: "Zapatillas Azules",
   marca: ["nike", "adidas"],
   descuento: null,        // Será purgado / Automatically pruned out
@@ -43,7 +43,7 @@ console.log(result);
 // "busqueda-zapatillas-azules-marca-nike-marca-adidas"
 
 // 2. A partir de un String simple directo (ES) / Direct simple usage (EN)
-const productSlug = QueryStringHelper.slugify("Pantalon jean negro!");
+const productSlug = UrlHelper.slugify("Pantalon jean negro!");
 
 console.log(productSlug);
 // "pantalon-jean-negro"
@@ -55,7 +55,7 @@ console.log(productSlug);
 **EN:** Secure raw Web URI encoding natively routing robust Backends.
 
 ```typescript
-const query = QueryStringHelper.stringify({
+const query = UrlHelper.stringify({
   filtros: { 
       enStock: true, 
       marcas: ["nike", "adidas"] 
