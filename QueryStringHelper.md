@@ -5,33 +5,50 @@
 ---
 
 **🇺🇸 English:** 
-`QueryStringHelper` is a dedicated utility module focused on securely serializing complex, deeply nested JavaScript objects and array parameters, converting them robustly into correct URI query strings. Instead of struggling manually with `encodeURIComponent` loops inside string literals, the module parses structures flawlessly, retaining exact nested shapes for backends requiring bracket notation (like PHP, Ruby, or strictly typed APIs).
+`QueryStringHelper` is a dedicated utility module focused on securely serializing complex, deeply nested JavaScript objects and array parameters, converting them robustly into correct URI query strings. Instead of struggling manually with `encodeURIComponent` loops inside string literals, the module parses structures flawlessly, retaining exact nested shapes for backends requiring bracket notation. Furthermore, it uniquely supports deep "Slugification" of objects directly into SEO-friendly, clean URL paths.
    
 **🇪🇸 Español:**
-`QueryStringHelper` es un módulo de utilidad dedicado y centrado en serializar objetos de JavaScript complejos y anidados de forma segura, convirtiéndolos sólidamente a cadenas de consulta URIs correctas. En lugar de lidiar manualmente con loops de `encodeURIComponent` mal hechos, el módulo procesa estructuras impecablemente, reteniendo las formas lógicas para los backends que exigen notación de corchetes fuertes (como PHP, APIS tipadas).
+`QueryStringHelper` es un módulo de utilidad dedicado y centrado en serializar objetos de JavaScript complejos y anidados de forma segura, convirtiéndolos sólidamente a cadenas de consulta URIs correctas. En lugar de lidiar con `encodeURIComponent` mal hechos, el módulo procesa estructuras impecablemente, reteniendo las formas lógicas para los backends pesados. Y como joya del ecosistema, provee soporte nativo para hacer "Slugify" profundo convirtiendo objetos enteros de filtrado en Links SEO perfectamente semánticos.
 
 ---
 
 ## 💡 ¿Por Qué Usarlo? / Why Use It?
 
-**ES:** Cuando construyes una URL de filtro avanzada, típicamente tienes objetos o arrays como `{ categorias: ['zapatos', 'relojes'], limite: 10 }`. Concatenar esto por tu cuenta con `${}` romperá todo el estándar Web. Usarlo garantiza que arrays y nulos no ensucen la URL final y el backend los "entienda".
+**ES:** Cuando construyes una URL de filtro avanzada, típicamente tienes objetos como `{ categorias: ['zapatos'], limite: 10 }`. Concatenar esto por tu cuenta con `${}` romperá todo el estándar Web. Purgar nulos y armar corchetes garantiza que la API no estalle. Además, con la función `slugify`, resolverás en una línea el clásico problema E-commerce de enrutar filtros limpios en el Frontend (`/tienda/categorias-zapatos-limite-10`).
 
-**EN:** When building advanced filter URLs, heavily nested objects like `{ categories: ['shoes', 'watches'], limit: 10 }` exist normally. Trying to concatenate them manually via literal strings `${}` breaks HTTP standards entirely. Using it guarantees complex properties stay web-safe and nulls won't garbage up the endpoint.
+**EN:** When building advanced filter URLs, heavily nested objects natively break literal concatenation patterns. Using it guarantees complex properties stay web-safe and nulls won't garbage up the endpoint. In addition, providing the explicit `slugify` method effortlessly resolves standard E-commerce challenges building robust clean FrontEnd filter routers natively out of state matrices.
 
 ---
 
 ## 🚀 Implementación / Implementation
 
-### 1. Serialización Profunda / Deep Serialization
+### 1. E-Commerce SEO Slugs / Slugification Directa
 
-**ES:** Ingresa un objeto anidado real con valores booleanos o numéricos.  
-**EN:** Submitting a real nested object with boolean or numeric values inside it.
+**ES:** Toma un objeto repleto de selecciones de usuario y transfórmalo directamente en una URI de texto inmaculado, auto-limpiando carácteres basura de internet y acentos genéricos.  
+**EN:** Submitting arbitrary nested selected filter user objects generically generates immediately perfect clean, hyphenated semantic routing URIs.
 
 ```typescript
 import { QueryStringHelper } from "bytekit";
 
-const result = QueryStringHelper.stringify({
+const result = QueryStringHelper.slugify({
   busqueda: "Zapatillas Azules",
+  marca: ["nike", "adidas"],
+  descuento: null,        // Será purgado / Automatically pruned out
+});
+
+console.log(result);
+// SE LIMPIARON LOS ESPACIOS, ACENTOS Y NULOS! (ES)
+// SPACES, NULLS AND ACCENTS PURGED GRACEFULLY! (EN)
+// "busqueda-zapatillas-azules-marca-nike-marca-adidas"
+```
+
+### 2. Serialización Profunda / Deep API Serialization
+
+**ES:** Inyectando arrays o JSON anidados estrictos puros hacia APIs.  
+**EN:** Secure raw Web URI encoding natively routing robust Backends.
+
+```typescript
+const query = QueryStringHelper.stringify({
   filtros: { 
       enStock: true, 
       marcas: ["nike", "adidas"] 
@@ -39,32 +56,16 @@ const result = QueryStringHelper.stringify({
   pagina: 2
 });
 
-console.log(result);
-// ES: Recrea la notación de corchetes perfecta 
-// EN: Yields perfect bracket-notation sequence
-// "busqueda=Zapatillas%20Azules&filtros[enStock]=true&filtros[marcas][]=nike&filtros[marcas][]=adidas&pagina=2"
-```
-
-### 2. Eliminación de Datos Vacíos / Empty-data Purging
-
-**ES:** Por defecto, limpiará propiedades `null` o `undefined` para que la URI final no envíe tonterías como `&precioMin=undefined`.  
-**EN:** By default, it prunes out internal `null`, or `undefined` properties, preventing embarrassing strings like `&priceMin=undefined`.
-
-```typescript
-const result = QueryStringHelper.stringify({
-    titulo: "Camisa",
-    descuento: null,        // Será purgado / Automatically pruned out
-    descripcion: undefined  // Será purgado / Automatically pruned out
-});
-
-console.log(result); 
-// "titulo=Camisa"
+console.log(query);
+// ES: Recrea la notación de corchetes perfecta URL-Encoded
+// EN: Yields perfect bracket-notation sequence implicitly Encoded
+// "filtros[enStock]=true&filtros[marcas][]=nike&filtros[marcas][]=adidas&pagina=2"
 ```
 
 ---
 
-## 🎓 La Arquitectura Backend / The Architecture Backend
+## 🎓 La Arquitectura Interna / Architecture
 
-**ES:** Aunque es tentador usar `new URLSearchParams()` nativo del navegador, este mecanismo nativo **NO** soporta arrays estructurados ni anidados (`[x][y]`), enviando simplemente literales concatenados que hacen fallar a un backend robusto. `QueryStringHelper` es el puente profesional entre un JSON complejo en FrontEnd, y parámetros amigables con servidores en BackEnd.  
+**ES:** Ambos métodos, tanto `stringify` como `slugify` ejecutan internamente un árbol recursivo profundamente estricto que ordena (sort) las llaves alfabéticamente por diseño (Evitando que el caché del CDN o Backend no coincidan por enviar `{a: 1, b: 2}` una vez y `{b: 2, a: 1}` la otra). Esto potencia universalmente el éxito del `RequestCache` subyacente de la librería por consistencia forzada.  
 
-**EN:** It is very tempting to just rely on the browser's native `new URLSearchParams()`, but that mechanic strictly **FAILS** at supporting structured un-flat arrays (`[x][y]`), throwing raw bracket-less lists that break deep robust backends. `QueryStringHelper` stands as the professional bridge between rich Frontend JSON variables and server-friendly Backend params.
+**EN:** Both explicit subroutines generically execute heavy recursive tree iterations explicitly asserting alphabetical Key Sorting mechanisms underlyingly organically. Sorting prevents arbitrary generic CDN or Server caching misses natively generated by throwing mismatched chronological attributes (`{a: 1, b: 2}` against `{b: 2, a: 1}`). This heavily potentiates `RequestCache` hit-ratios unconditionally.
