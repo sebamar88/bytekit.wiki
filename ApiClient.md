@@ -4,258 +4,215 @@
 
 #### ApiClient
 
-`ApiClient` es un cliente HTTP robusto que envuelve la API `fetch` nativa y añade
-funcionalidades como URL base, encabezados por defecto, interceptores,
-reintentos, _circuit breaking_, timeouts, paginación, ordenación, filtrado,
-localización de mensajes de error y validación de respuestas.
+`ApiClient` es el corazón de **Bytekit**. Es un cliente HTTP robusto construido sobre la API nativa `fetch`.  
+Mientras que `fetch` te obliga a escribir el mismo código repetitivo en cada llamada (parsear JSON, manejar errores, inyectar headers, escribir lógica de reintentos), `ApiClient` hace todo eso por ti **automáticamente**.
 
-## ¿Qué hace?
+## ¿Por qué usar ApiClient en lugar de Axios o Fetch?
 
-- **URL base y encabezados por defecto.** Acepta `baseUrl` y `defaultHeaders`
-  para preconfigurar cada solicitud. El constructor se
-  asegura de que la base termine en `/` y combina los encabezados por defecto
-  con los específicos de cada llamada.
-- **Mensajes de error localizados.** Proporciona mensajes por defecto en español
-y en inglés para códigos de estado comunes. Puedes
-  sobrescribirlos con `errorMessages` en la configuración o especificar
-  `errorLocale` por llamada.
-- **Interceptors.** Permite definir funciones `request` y `response` para
-  modificar u observar la solicitud y la respuesta, que
-  se ejecutan en `request`.
-- **Timeouts y abort.** Aborta automáticamente las solicitudes que exceden
-  `timeoutMs` (por defecto 15000 ms) usando `AbortController` y lanza un
-  `ApiError` con `isTimeout = true`.
-- **Reintentos y _circuit breaker_.** Integra un `RetryPolicy` y un
-  `CircuitBreaker` para reintentar solicitudes fallidas y evitar fallos
-  repetidos. Puedes omitir
-  los reintentos por llamada con `skipRetry`.
-- **Métodos HTTP.** Proporciona métodos convenientes `get`, `post`, `put`,
-  `patch` y `delete` que delegan a `request` con el método apropiado.
-- **Paginación, ordenación y filtrado.** El método `getList` acepta un objeto
-  `ListOptions` con paginación (`page`, `limit`, `offset`), ordenación
-  (`field`, `order`) y filtros. Construye los parámetros de búsqueda y llama
-  a `request`.
-- **Implementación `fetch` personalizada.** Permite inyectar tu propia
-  implementación de `fetch` mediante `fetchImpl`; usa `cross-fetch` si
-  `globalThis.fetch` no existe.
-- **Validación de respuestas.** Puedes pasar un esquema `validateResponse` por
-  llamada; si se proporciona, se valida la respuesta usando
-  `ResponseValidator`.
-- **ApiError.** Lanza un `ApiError` cuando la respuesta no es OK o se agota
-  el tiempo de espera. Este error expone `status`, `statusText`, `body` y
-  `isTimeout`.
-- **Función factory.** `createApiClient` es una fábrica que devuelve un nuevo
-  `ApiClient`.
+Imagina escribir código como un programador Senior sin tener que programar los detalles aburridos:
+- **Resiliencia Automática**: Si un servidor externo tarda en responder o la conexión falla por 1 segundo, `ApiClient` puede reintentar la llamada automáticamente.
+- **Circuit Breaker Incluido**: Al igual que un fusible eléctrico, si el servidor está caído, `ApiClient` detiene las peticiones temporalmente para no saturar tu aplicación.
+- **Validación de Esquemas (Zod / Valibot)**: Puedes obligar a que la respuesta del servidor coincida exactamente con lo que espera tu frontend. Si el backend cambia la estructura, `ApiClient` lo detecta antes de que tu aplicación colapse.
+- **Localización Automática**: Los errores de red se traducen solos a español o inglés ("Recurso no encontrado", "Debes iniciar sesión").
+- **Tipado Fuerte (TypeScript)**: Cada llamada devuelve exactamente el tipo que le indiques.
 
-## API
+---
 
-### `new ApiClient(config: ApiClientConfig)`
+## 🚀 1. Configuración Básica
 
-Crea una nueva instancia. Opciones disponibles:
-
-- **baseUrl** (`string`, requerido): URL base para todas las solicitudes.
-- **defaultHeaders** (`HeadersInit`): encabezados aplicados a todas las
-  solicitudes.
-- **fetchImpl** (función): implementación de `fetch` personalizada.
-  Usa `fetch` nativo o `cross-fetch` por defecto.
-- **locale** (`"en" | "es"`): idioma por defecto para mensajes de error.
-- **errorMessages**: mensajes de error personalizados por código y por idioma.
-- **timeoutMs** (`number`): tiempo de espera; por defecto `15000`.
-- **interceptors**: funciones opcionales `{ request, response }`.
-- **logger**: instancia del `Logger` de Bytekit para registrar solicitudes.
-- **retryPolicy** / **circuitBreaker**: configuración de reintentos y _circuit
-  breaker_.
-
-### Métodos
-
-- **`get<T>(path, options?)` / `delete<T>(path, options?)`**  
-  Realizan solicitudes GET y DELETE respectivamente. Aceptan un objeto `options` de tipo `RequestOptions`.
-
-- **`post<T>(path, bodyOrOptions?)` / `put<T>(path, bodyOrOptions?)` / `patch<T>(path, bodyOrOptions?)`**  
-  Realizan solicitudes enviando datos. Ahora soportan dos formas de uso: pasando el cuerpo (Body) directamente (más intuitivo) o pasando el objeto completo `RequestOptions` para casos avanzados.
-
-- **`getList<T>(path, options?)`**  
-  Realiza una solicitud GET con paginación (`page`, `limit`, `offset`),
-  orden (`field`, `order`) y filtros personalizados. Devuelve un
-  `PaginatedResponse<T>` con `data` y `pagination`.
-
-- **`request<T>(path, options: RequestOptions = {})`**  
-  Método de bajo nivel que ejecuta la solicitud con las siguientes opciones:
-
-  - **searchParams** (`Record<string, QueryParam>`): parámetros de consulta.
-  - **body**: cuerpo de la solicitud; los objetos se serializan como JSON
-    automáticamente y se establece `Content-Type: application/json`.
-  - **errorLocale**: idioma de error para esta solicitud.
-  - **timeoutMs**: tiempo de espera específico para la solicitud.
-  - **validateResponse**: esquema de validación.
-  - **skipRetry**: omite la política de reintentos.
-
-  `request` construye la URL usando `buildUrl`, combina
-  encabezados, prepara el cuerpo,
-  aplica interceptors, registra la solicitud y la
-  respuesta, parsea JSON o texto,
-  valida la respuesta y devuelve los datos o lanza
-  un `ApiError`.
-
-### `createApiClient(config: ApiClientConfig)`
-
-Función fábrica que retorna `new ApiClient(config)`.
-
-## Tipos
-
-- **QueryParam** y **QueryParamValue**: valores permitidos para
-  parámetros de consulta.
-- **RequestOptions**: extiende `RequestInit` con `searchParams`, `body`,
-  `errorLocale`, `timeoutMs`, `validateResponse` y `skipRetry`.
-- **PaginationParams**, **SortParams**, **FilterParams**, **ListOptions**:
-  tipos para paginación y filtrado.
-- **PaginatedResponse<T>**: estructura que devuelve `getList`.
-- **ApiClientConfig**, **ApiClientInterceptors**: objetos de configuración.
-- **ApiError**: tipo de error lanzado por errores HTTP y timeouts.
-
-## Ejemplos
-
-### Consulta GET básica
+El primer paso es crear una única instancia de tu cliente. Lo ideal es hacerlo en un archivo separado (ej. `api.ts`) y exportarlo al resto de tu aplicación.
 
 ```ts
 import { createApiClient } from "bytekit";
 
-const api = createApiClient({ baseUrl: "https://api.example.com" });
+// Instancia global de tu cliente HTTP
+export const api = createApiClient({ 
+    baseUrl: "https://api.tuproyecto.com/v1", // Toda petición empezará con esto
+    timeoutMs: 15000,                         // Si tarda más de 15 segundos, abortar
+    locale: "es",                             // Mensajes de error en español
+    defaultHeaders: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+    }
+});
+```
 
-async function loadUsers() {
-  const users = await api.get<{ id: number; name: string }[]>("/users");
-  console.log(users);
+---
+
+## 🚀 2. Ejemplos de Peticiones Clásicas
+
+### Obtener datos (GET)
+
+Cuando hacemos un GET, podemos decirle a TypeScript exactamente qué esperamos recibir pasándole una Interfaz.
+
+```ts
+import { api } from "./api";
+
+interface Product {
+    id: number;
+    name: string;
+    price: number;
 }
 
-loadUsers().catch((err: any) => {
-  if (err instanceof ApiError) {
-    console.error(err.status, err.message);
-  } else {
-    console.error("Unexpected error", err);
-  }
-});
+async function cargarProductos() {
+    try {
+        // La respuesta ya está "parseada" de JSON a Objeto, y tipada como Product[]
+        const productos = await api.get<Product[]>("/products");
+        console.log("¡Productos cargados!", productos);
+    } catch (error) {
+        console.error("Falló la carga:", error.message);
+    }
+}
 ```
 
-### POST con cuerpo JSON
+### Enviar datos (POST / PUT / PATCH)
+
+Para crear o actualizar datos, simplemente pasa tu objeto JavaScript directamente en tu método. `ApiClient` lo convertirá en JSON automáticamente.
 
 ```ts
-const api = createApiClient({ baseUrl: "https://api.example.com", defaultHeaders: { "X-App": "MyApp" } });
+interface CreateUserPayload {
+    name: string;
+    email: string;
+}
 
-const newUser = { name: "Alice", email: "alice@example.com" };
-const createdUser = await api.post<{ id: number; name: string }>("/users", {
-  body: newUser,
-});
+interface UserResponse {
+    id: string;
+    name: string;
+    email: string;
+}
+
+async function registrarUsuario(formulario: CreateUserPayload) {
+    try {
+        // ✅ FORMA INTUITIVA: Pasamos el objeto a enviar directamente como 2do parámetro
+        const newUser = await api.post<UserResponse>("/users", formulario);
+        
+        console.log(`Usuario creado con ID: ${newUser.id}`);
+        return newUser;
+    } catch (error) {
+        console.error("No se pudo registrar:", error);
+    }
+}
 ```
 
-### Obtener una lista paginada
+**Nota para versiones antiguas (v1.x)**: Si alguna vez ves código viejo usando `{ body: formulario }`, no te preocupes, ¡sigue funcionando! Pero la forma directa es mucho más clara.
+
+### Borrar datos (DELETE)
 
 ```ts
-const api = createApiClient({ baseUrl: "https://api.example.com" });
-
-const response = await api.getList<{ id: number; name: string }>("/users", {
-  pagination: { page: 2, limit: 10 },
-  sort: { field: "name", order: "asc" },
-  filters: { role: "admin" },
-});
-
-console.log(response.data);
-console.log(response.pagination.total);
+async function borrarCuenta(userId: string) {
+    // Retornamos { success: boolean } como tipado esperado
+    await api.delete<{ success: boolean }>(`/users/${userId}`);
+    alert("Cuenta eliminada exitosamente.");
+}
 ```
 
-### Usar interceptors para añadir `Authorization` y registrar respuestas
+---
+
+## 🧠 3. Casos de Uso Avanzados (Como un Senior)
+
+### A. Interceptor: Agregar un Token de Autorización a cada llamada
+No escribas el token de usuario en cada petición. Usa un **Request Interceptor** para inyectar tus encabezados automáticamente.
 
 ```ts
 const api = createApiClient({
   baseUrl: "https://api.example.com",
   interceptors: {
-    request: (url, init) => {
-      const headers = new Headers(init.headers);
-      headers.set("Authorization", `Bearer ${localStorage.getItem("token")}`);
-      return [url, { ...init, headers }];
-    },
-    response: async (response) => {
-      console.log("Response status:", response.status);
-      return response;
-    },
-  },
+    // Esta función se ejecuta JUSTO antes de enviar cualquier petición
+    request: (url, options) => {
+      // Tomamos el token de donde lo tengas guardado (localStorage, State, etc)
+      const token = localStorage.getItem("mi_token_secreto");
+      
+      // Creamos una copia de los headers y le sumamos el Authorization: Bearer
+      const headers = new Headers(options.headers);
+      if (token) {
+         headers.set("Authorization", `Bearer ${token}`);
+      }
+
+      // Devolvemos la URL y las Nuevas Opciones para que continúe la llamada
+      return [url, { ...options, headers }];
+    }
+  }
 });
 ```
 
-### Mensajes de error personalizados y localización
+### B. Validación Extrema usando Zod
+Si el backend te promete que enviará `{ id: 1, name: "Producto" }`, pero por un error te envía `{ identificador: 1, titulo: "Producto" }`, tu aplicación Frontend va a estallar y mostrará pantallas blancas o "undefined".
+Solución: **Exige validación antes de devolver los datos**.
 
 ```ts
-const api = createApiClient({
-  baseUrl: "/api",
-  locale: "en",
-  errorMessages: {
-    en: { 404: "Resource could not be found" },
-    es: { 401: "Debes iniciar sesión primero" },
-  },
+import { api } from "./api";
+import { z } from "zod";
+import { zodAdapter } from "bytekit"; // o valibotAdapter si usas Valibot
+
+// 1. Definimos una "ley" o esquema estricto
+const UserSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  role: z.enum(["admin", "user"])
 });
 
-try {
-  await api.get("/unknown");
-} catch (err: any) {
-  if (err instanceof ApiError) {
-    console.log(err.message);
-  }
+async function cargarUsuarioSeguro(id: number) {
+    // 2. Le pasamos validateResponse indicando el Schema.
+    // Si la respuesta no cumple la validación, arrojará un error enseguida, en lugar de 
+    // devolver datos corruptos a tu aplicación Frontend!
+    const user = await api.get(`/users/${id}`, {
+        validateResponse: zodAdapter(UserSchema)
+    });
+    
+    // Si llega a esta línea, garantizamos que user cumple todas las reglas
+    console.log(user.name, user.role); 
 }
 ```
 
-### Omitir reintentos y establecer un timeout más corto por solicitud
+### C. Listados Complejos: Paginación, Orden y Búsqueda
+Muchas veces no quieres traer todos los usuarios, sino "La página 2, 10 resultados, ordenados por nombre y solo si el rol es Admin".
+`ApiClient` tiene un poderoso auxiliar llamado `getList`:
 
 ```ts
-await api.get("/reports", {
-  timeoutMs: 3000,
-  skipRetry: true,
-});
+async function buscarAdminsPagina2() {
+    const response = await api.getList<User>("/users", {
+        pagination: { page: 2, limit: 10 },
+        sort: { field: "name", order: "asc" },
+        filters: { role: "admin" } // Generará ?role=admin&page=2&limit=10...
+    });
+
+    console.log(`Página actual: ${response.pagination.page}`);
+    console.log(`Total en la base de datos: ${response.pagination.total}`);
+    console.log(`Usuarios en esta página:`, response.data);
+}
 ```
 
-### Validación de respuestas
+### D. Reintentos Automáticos sobre redes inestables
+Puedes habilitar políticas de reintento (`RetryPolicy`). Si el usuario está en el tren y su 3G falla en el momento preciso de guardar un carrito, Bytekit lo volverá a intentar mágicamente en 1 segundo, salvando la venta.
 
 ```ts
-import { ValidationSchema } from "bytekit";
-
-const userSchema: ValidationSchema = {
-  type: "object",
-  properties: { id: { type: "number" }, name: { type: "string" } },
-  required: ["id", "name"],
-};
-
-await api.get<{ id: number; name: string }>("/users/1", {
-  validateResponse: userSchema,
+const resilientApi = createApiClient({
+    baseUrl: "https://api.store.com",
+    retryPolicy: {
+        maxAttempts: 3,                 // Intentarlo 3 veces si falla
+        backoff: "exponential"          // Esperar 1s, luego 2s, luego 4s...
+    }
 });
+
+// En una petición individual, si es muy sensible (como procesar un pago real), 
+// podemos pedir que NO se reintente para evitar cobros dobles.
+await resilientApi.post("/checkout", data, { skipRetry: true });
 ```
-
-## Consejos y buenas prácticas
-
-- Define un `baseUrl` y `defaultHeaders` en el cliente para evitar repetir
-  valores.
-- Usa interceptors para inyectar encabezados (tokens, IDs de tenant) o para
-  registrar logs; pueden ser asíncronos.
-- Configura `timeoutMs` y `retryPolicy` según las necesidades de tu API; los
-  valores por defecto son razonables en la mayoría de los casos.
-- Maneja los errores mediante `ApiError`; revisa `status` e `isTimeout` para
-  diferenciar entre errores de red y de negocio.
-- Aprovecha `getList` para consultas paginadas; pasar `filters` como un
-  objeto simplifica la generación de parámetros de consulta.
-- Utiliza `validateResponse` si tu API devuelve esquemas conocidos para
-  detectar errores de forma temprana.
 
 ---
 
-### Instalación e importación
+## 🛠️ Resumen de Opciones por Solicitud (`RequestOptions`)
 
-```bash
-npm install bytekit
-```
+Aunque puedes pasar configuraciones al instanciar tu cliente (aplica para todo), puedes modificarlas **por petición única**. Como segundo (o tercer) parámetro al usar los métodos, estas son las opciones que puedes usar para tener el control total:
 
-```ts
-// Importación específica
-import { ApiClient, createApiClient } from "bytekit/apiclient";
+- **`searchParams`**: Objeto para parámetros en URL (`{ status: "active" }` añade `?status=active`).
+- **`headers`**: Encabezados personalizados.
+- **`timeoutMs`**: Sobrescribir el tiempo de espera máximo.
+- **`validateResponse`**: Validador de esquemas (Zod, Valibot).
+- **`skipRetry`**: Un `true` deshabilita los reintentos automáticos para esta petición puntual.
+- **`errorLocale`**: Fuerza a traducir los errores de red a un idioma específico (`"en" | "es"`).
 
-// Desde el índice principal
-import { createApiClient } from "bytekit";
-```
+## 🎓 El Secreto Profesional de ApiClient
+Instanciarlo una vez y reusar el cliente pre-configurado garantiza que toda tu app maneje la conectividad de forma uniforme. Esto es la diferencia visual y arquitectónica entre los programadores expertos y los que escriben código empastado o "spaghetti".
 
 ¿Encontraste un error o tienes una sugerencia? ¡[Abre un issue](https://github.com/sebamar88/bytekit/issues) o contribuye al proyecto!
