@@ -112,8 +112,7 @@ async function fetchUsers() {
 - **[EnvManager](EnvManager)** - Manage and type environment variables safely.
 - **[StorageManager](StorageManager)** - TTL-enabled `localStorage`/`sessionStorage` wrapper.
 - **[FileUploadHelper](FileUploadHelper)** - Simplify heavy multipart/form-data uploading.
-- **[QueryStringHelper](QueryStringHelper)** - Deep object serialization for complex URI Queries.
-- **[UrlSlugHelper](UrlSlugHelper)** - SEO-friendly URL Slug generator.
+- **[QueryStringHelper](QueryStringHelper)** - Deep object serialization and SEO-friendly URL Slug generation for complex URIs.
 - **[StreamingHelper](StreamingHelper)** - Stream uploading and downloading simplified.
 - **[WebSocketHelper](WebSocketHelper)** - Bidirectional live-connectivity connections made easy.
 
