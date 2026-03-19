@@ -1,128 +1,140 @@
 # 📚 Bytekit Wiki
 
-**EN:** Welcome to the comprehensive documentation for Bytekit.  
-**ES:** Bienvenido a la documentación completa de Bytekit.
+**🇺🇸 English:** Welcome to the comprehensive documentation for Bytekit.  
+**🇪🇸 Español:** Bienvenido a la documentación completa de Bytekit.
 
 ---
 
-## 🎯 ¿Qué es Bytekit y por qué usarlo?
+## 🎯 What is Bytekit & Why Use It? / ¿Qué es Bytekit y por qué usarlo?
 
-**Bytekit** nace de una necesidad común: las aplicaciones modernas necesitan consumir APIs y manejar asincronía de forma robusta, pero depender de librerías pesadas (como `axios` + sus dependencias) o escribir manualmente las mitigaciones de error sobre `fetch` termina creando código repetitivo y difícil de mantener.
+**ES:** **Bytekit** nace de una necesidad común: las aplicaciones modernas necesitan consumir APIs y manejar asincronía de forma robusta, pero depender de librerías pesadas (como `axios` + sus dependencias) o escribir manualmente las mitigaciones de error sobre `fetch` termina creando código repetitivo y difícil de mantener.
 
-### ¿Para quién es esta librería?
-Desde **trainees hasta seniors**, Bytekit está diseñado para que implementes buenas prácticas de conectividad **por defecto**, sin tener que programarlas tú mismo.
+**EN:** **Bytekit** was born from a common need: modern apps must consume APIs and handle concurrency robustly. Relying on heavy libraries (like `axios` and its dependencies) or manually writing error mitigations over raw `fetch` ends up creating massive, repetitive, hard-to-maintain code.
 
-### Ventajas clave (¿Por qué no usar solo `fetch` o `axios`?):
-1. **🛡️ Resiliencia Automática:** ¿Se cayó la red por un microsegundo? Bytekit reintenta automáticamente. ¿El servidor externo se cayó por completo? El *Circuit Breaker* detiene las llamadas para no saturar tu app.
-2. **✅ Tipado estricto y Validación:** No confíes ciegamente en lo que el backend te responde. Con adaptadores integrados para Zod y Valibot, Bytekit valida la estructura de los datos antes de que lleguen a tu código.
-3. **🪶 Cero Dependencias Externas:** Es extremadamente ligero. Todo está construido de forma nativa para funcionar tanto en Node.js como en el Navegador (Isomórfico), sin engordar el bundle de tu aplicación.
-4. **🚦 Control de Tráfico Purgado:** Incluye manejo de cache (`RequestCache`), deduplicación de peticiones en vuelo (`RequestDeduplicator`) y límites de tasa (`RateLimiter`) de forma nativa.
+### Who is this for? / ¿Para quién es esta librería?
+**ES:** Desde **trainees hasta seniors**, Bytekit está diseñado para que implementes buenas prácticas de conectividad **por defecto**, sin tener que programarlas tú mismo.  
+**EN:** Ranging from **trainees to senior architects**, Bytekit is designed for you to implement connectivity best practices **by default**, without manually programming them yourself.
+
+### Key Advantages / Ventajas clave:
+1. **🛡️ Automatic Resilience / Resiliencia Automática:**  
+   **EN:** Did the network drop for a microsecond? Bytekit retries automatically. External server completely down? The *Circuit Breaker* stops outbound calls so your app doesn't freeze.  
+   **ES:** ¿Se cayó la red por un microsegundo? Bytekit reintenta automáticamente. ¿El servidor externo se cayó por completo? El *Circuit Breaker* detiene las llamadas para no saturar tu app.
+2. **✅ Strict Typing & Validation / Tipado estricto y Validación:**  
+   **EN:** Never trust backend responses blindly. With built-in adapters for Zod and Valibot, Bytekit validates incoming data structures before they even touch your UI state.  
+   **ES:** No confíes ciegamente en lo que el backend responde. Con adaptadores integrados para Zod y Valibot, Bytekit valida la estructura de los datos antes de que lleguen a tu código.
+3. **🪶 Deep-Zero External Dependencies / Cero Dependencias:**  
+   **EN:** Extremely lightweight. Built natively to run both in Node.js and the Browser (Isomorphic) without bloating your production bundle.  
+   **ES:** Extremadamente ligero. Construido de forma nativa para funcionar tanto en Node.js como en el Navegador sin engordar el bundle.
+4. **🚦 Traffic Control / Control de Tráfico Purgado:**  
+   **EN:** Handling caching (`RequestCache`), in-flight request deduplication (`RequestDeduplicator`), and strict client rate limits (`RateLimiter`) directly from the core.  
+   **ES:** Incluye manejo de caché, deduplicación de peticiones colisionando y límites de tasa de forma nativa.
 
 ---
 
-## 🚀 Guía Rápida para Principiantes
+## 🚀 Quick Guide for Beginners / Guía Rápida para Principiantes
 
-### 1. Instalación
-
-Instala Bytekit en tu proyecto mediante tu gestor de paquetes favorito:
+### 1. Installation / Instalación
 
 ```bash
 npm install bytekit
-# o si usas pnpm
+# or using pnpm / o usando pnpm
 pnpm add bytekit
 ```
 
-### 2. Tu Primer Cliente HTTP
+### 2. Your First HTTP Client / Tu Primer Cliente HTTP
 
-La forma correcta de usar Bytekit es centralizar la configuración. Crea un archivo `api.ts` en tu proyecto:
+**ES:** La forma correcta de usar Bytekit es centralizar la configuración en un archivo `api.ts`.  
+**EN:** The correct way to consume Bytekit is centralizing its configuration in a shared `api.ts` file.
 
 ```typescript
 // api.ts
 import { createApiClient } from "bytekit";
 
-// Instanciamos el cliente una sola vez para toda la app
+// EN: Instantiate the client ONCE for the whole app.
+// ES: Instanciamos el cliente una sola vez para toda la app.
 export const api = createApiClient({ 
     baseUrl: "https://api.tu-proyecto.com/v1",
-    // Configura tiempos de espera y respuestas en español por defecto
-    timeoutMs: 10000, 
-    locale: "es"
+    timeoutMs: 10000, // 10s maximum lifespan
+    locale: "es"      // Default error translations / Errores en español
 });
 ```
 
-### 3. Consumiendo Datos
+### 3. Consuming Data / Consumiendo Datos
 
-Ahora en tus componentes o servicios, utilízalo con el tipado de TypeScript. ¡Notarás que `.get()`, `.post()`, etc., son extremadamente intuitivos!
+**ES:** Utilízalo en tus componentes con un tipado de TypeScript seguro. ¡Extremadamente intuitivo!  
+**EN:** Use it inside components with robust TypeScript typings. Extremely intuitive!
 
 ```typescript
 import { api } from "./api";
 
-// Interfaz que define exactamente qué esperamos del backend
+// EN: Interface defining exactly what we expect from the backend.
+// ES: Interfaz que define exactamente qué esperamos del backend.
 interface User {
     id: string;
     name: string;
-    email: string;
 }
 
 async function fetchUsers() {
     try {
-        // Al pasar <User[]> le decimos a TypeScript qué datos esperamos
+        // EN: By passing <User[]> we command TypeScript to type the output.
+        // ES: Al pasar <User[]> le decimos a TypeScript qué datos esperamos.
         const users = await api.get<User[]>("/users");
-        console.log(`Cargamos ${users.length} usuarios exitosamente.`);
+        console.log(`Loaded ${users.length} users successfully.`);
     } catch (error) {
-        // Los errores ya vienen parseados y listos para ser mostrados
-        console.error("Error al cargar la lista:", error.message);
+        // EN: Errors arrive already parsed and ready to be displayed.
+        // ES: Los errores ya vienen parseados y listos para mostrar.
+        console.error("Failed:", error.message);
     }
 }
 ```
 
 ---
 
-## 🧩 Navegación de la Documentación
+## 🧩 Documentation Navigation / Navegación
 
-### 🌐 Módulo Core: Networking
-El corazón de Bytekit. Entender estos conceptos es clave para una aplicación estable.
+### 🌐 Core Module: Networking / Red
+**ES:** El corazón de Bytekit. Entender esto es clave para apps estables.  
+**EN:** The beating heart of Bytekit. Mastering this means stable applications.
 
-- **[ApiClient](ApiClient)** 🌟 *(Empieza por aquí)* - Cliente HTTP con reintentos, validación de esquemas y timeouts nativos.
-- **[RetryPolicy](RetryPolicy)** - Estrategias para reintentar automáticamente conexiones fallidas.
-- **[CircuitBreaker](CircuitBreaker)** - Protege tu aplicación cortando las llamadas si el servicio externo está caído.
-- **[ResponseValidator](ResponseValidator)** - Garantiza que el backend responda con la estructura de datos prometida.
-- **[RateLimiter](RateLimiter)** - Controla la cantidad de peticiones que tu cliente puede hacer.
-- **[RequestCache](RequestCache)** - Almacena en memoria caché peticiones idénticas para ahorrar red.
-- **[RequestDeduplicator](RequestDeduplicator)** - Evita que se disparen peticiones HTTP duplicadas al mismo tiempo.
-- **[ErrorBoundary](ErrorBoundary)** - Captura y maneja cascadas de errores de red.
+- **[ApiClient](ApiClient)** 🌟 *(Empieza por aquí / Start here)* - HTTP client with retries, validation, and timeouts.
+- **[RetryPolicy](RetryPolicy)** - Strategies for automatic network healing.
+- **[CircuitBreaker](CircuitBreaker)** - Fuses that protect your app against dead external endpoints.
+- **[ResponseValidator](ResponseValidator)** - Guarantee the backend structure matches your expected schema.
+- **[RateLimiter](RateLimiter)** - Control maximum allowed calls inside defined timeframes.
+- **[RequestCache](RequestCache)** - Powerful in-memory identical request caching.
+- **[RequestDeduplicator](RequestDeduplicator)** - Prevent firing the same duplicated request simultaneously.
+- **[ErrorBoundary](ErrorBoundary)** - Capture cascading async network errors gracefully.
 
-### 🛠️ Módulos Helpers
-Utilidades de uso diario que te salvarán horas de dolores de cabeza.
+### 🛠️ Helper Modules / Módulos Helpers
+**ES:** Utilidades de uso diario que te salvarán horas.  
+**EN:** Daily utility modules that will save you debugging hours.
 
-- **[EnvManager](EnvManager)** - Gestiona y tipa tus variables de entorno fácilmente.
-- **[StorageManager](StorageManager)** - API de `localStorage`/`sessionStorage` con soporte para tiempo de expiración (TTL).
-- **[FileUploadHelper](FileUploadHelper)** - Simplifica la subida de archivos pesados.
-- **[QueryStringHelper](QueryStringHelper)** - Transforma objetos Javascript complejos a cadenas para URLs de forma predecible.
-- **[UrlSlugHelper](UrlSlugHelper)** - Genera slugs para URLs amigables con el SEO (ej: "Mi Post" -> "mi-post").
-- **[StreamingHelper](StreamingHelper)** - Facilita la descarga y carga de datos en flujo constante.
-- **[WebSocketHelper](WebSocketHelper)** - Conectividad bidireccional en tiempo real simplificada.
+- **[EnvManager](EnvManager)** - Manage and type environment variables safely.
+- **[StorageManager](StorageManager)** - TTL-enabled `localStorage`/`sessionStorage` wrapper.
+- **[FileUploadHelper](FileUploadHelper)** - Simplify heavy multipart/form-data uploading.
+- **[QueryStringHelper](QueryStringHelper)** - Deep object serialization for complex URI Queries.
+- **[UrlSlugHelper](UrlSlugHelper)** - SEO-friendly URL Slug generator.
+- **[StreamingHelper](StreamingHelper)** - Stream uploading and downloading simplified.
+- **[WebSocketHelper](WebSocketHelper)** - Bidirectional live-connectivity connections made easy.
 
-### ⚙️ Módulos de Utilidad
-Herramientas avanzadas para mejorar la telemetría, el caché complejo y procesamiento de datos.
+### ⚙️ Utility Modules / Utilidades Avanzadas
+**ES:** Herramientas para telemetría, caché complejo, y cifrado.  
+**EN:** Telemetry, deep caching, and cryptography tools.
 
-- **[Logger](Logger)** - Logger estructurado con diferentes niveles y colores (consola, archivo).
-- **[Profiler](Profiler)** - Herramientas para medir cuánto tardan tus funciones de forma exacta.
-- **[CacheManager](CacheManager)** - Caché multinivel avanzado para variables complejas.
-- **[EventEmitter](EventEmitter)** - Sistema isomorfo para enviar y escuchar eventos en tu app.
-- **[DiffUtils](DiffUtils)** - Herramienta para comparar dos objetos y ver qué campos cambiaron.
-- **[PollingHelper](PollingHelper)** - Herramienta para realizar peticiones repetitivas a la API (Ej: preguntar cada 5s si algo se actualizó).
-- **[CryptoUtils](CryptoUtils)** - Encriptación básica, base64, generación de UUIDs y firmas HMAC.
-- **[CompressionUtils](CompressionUtils)** - Herramienta para comprimir strings y respuestas pesadas.
-
----
-
-## 🔗 Enlaces Oficiales
-
-- **[📦 Paquete NPM](https://www.npmjs.com/package/bytekit)**
-- **[🐙 Repositorio en Github](https://github.com/sebamar88/bytekit)**
-- **[📋 Reporte de Bugs (Issues)](https://github.com/sebamar88/bytekit/issues)**
-- **[🚀 Ver Ejemplos de Implementación](https://github.com/sebamar88/bytekit/tree/main/examples)**
+- **[Logger](Logger)** - Structured, multi-environment leveled loggers.
+- **[Profiler](Profiler)** - Exact execution-time performance measurer.
+- **[CacheManager](CacheManager)** - Deep LRU generic payload memory cache.
+- **[EventEmitter](EventEmitter)** - Fully isomorphic publish-subscribe event bus.
+- **[DiffUtils](DiffUtils)** - Spot deep object mutations and partial differences.
+- **[PollingHelper](PollingHelper)** - Safe asynchronous repeated-task chronometers.
+- **[CryptoUtils](CryptoUtils)** - Secure tokens, hashing, Base64, and HMAC generation.
+- **[CompressionUtils](CompressionUtils)** - In-browser and Node string aggregations & compression.
 
 ---
 
-**💡 ¿Una duda no resuelta?** [Abre un issue](https://github.com/sebamar88/bytekit/issues) o consulta los [cientos de ejemplos pre-escritos](https://github.com/sebamar88/bytekit/tree/main/examples).
+## 🔗 Official Links / Oficial
+
+- **[📦 NPM Package](https://www.npmjs.com/package/bytekit)**
+- **[🐙 Github Repository](https://github.com/sebamar88/bytekit)**
+- **[📋 Bug Reports & Issues](https://github.com/sebamar88/bytekit/issues)**
+- **[🚀 Check Code Examples](https://github.com/sebamar88/bytekit/tree/main/examples)**

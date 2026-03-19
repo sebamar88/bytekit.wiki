@@ -1,138 +1,85 @@
 # Logger
 
-> **Categoría:** Core | **[⬅️ Volver al índice](Home)**
+> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
 
-#### Logger
+---
 
-El módulo `Logger` de Bytekit ofrece un sistema de logging estructurado que funciona tanto en Node.js como en navegadores. Permite controlar el nivel de log, crear sub‑espacios de nombres para distintos componentes y enviar las entradas de log a uno o varios destinos (*transports*). Internamente detecta el entorno de ejecución y utiliza un transport por consola adecuado (ANSI en Node, CSS en el navegador). Es ideal para centralizar la salida de mensajes, rastrear errores con contexto y extenderla a backends de observabilidad.
+**🇺🇸 English:** 
+`Logger` establishes a robust, leveled, and structured logging module optimized for tracking application flow in multiple environments (Development vs Production). It cleanly manages output severity (Info, Warn, Error, Debug), isolates namespaces to identify precisely which module failed, and enables custom transports (Console output, File logging on Node, or Remote ingestion like Datadog).
+   
+**🇪🇸 Español:**
+`Logger` establece un módulo robusto, nivelado y estructurado de Logs (Registros de Consola) optimizado para rastrear tu aplicación entre diferentes entornos (Desarrollo vs Producción). Este módulo jerarquiza tu información (Info, Warning, Error), aísla "namespaces" para saber instantáneamente qué parte explotó y te permite inyectar Transportes (Para imprimir en Terminal de Node.js, Consola del Navegador, o remotamente hacia Datadog/Sentry).
 
-## ¿Qué hace?
+---
 
-- **Niveles y prioridades.** Los niveles permitidos son `silent`, `error`, `warn`, `info` y `debug`. Cada uno tiene una prioridad asociada: 0 para `silent` y 4 para `debug`. El logger solo emitirá mensajes cuyo nivel sea menor o igual al nivel actual configurado.
-- **Nivel por defecto.** En producción (`process.env.NODE_ENV === "production"`), el nivel por defecto es `info`; en desarrollo es `debug`. Puedes sobrescribirlo con la opción `level` en el constructor.
-- **Transports automáticos.** Si no se pasan transports personalizados, el logger elige uno según el entorno: `consoleTransportNode` para Node imprime en `stdout` con colores ANSI y permite incluir marca de tiempo; `consoleTransportBrowser` para navegadores usa `console.log` con estilos CSS. Puedes combinar varios transports para enviar los logs a diferentes destinos y cualquier error en un transport se captura y se muestra en consola.
-- **Namespaces y jerarquía.** Puedes asignar un `namespace` al logger para identificar la fuente del mensaje. El método `child(namespace)` genera un nuevo logger que hereda las opciones del padre y concatena el namespace (por ejemplo, `api:users`).
-- **Cambiar el nivel en tiempo real.** Con `setLevel(level)` ajustas dinámicamente el nivel de log sin recrear el logger. También existe `Logger.silent()` para obtener un logger que no emite ninguna salida.
-- **Contexto y errores.** Todos los métodos (`debug`, `info`, `warn`, `error`, `log`) aceptan un mensaje y opcionalmente un objeto de contexto (cualquier estructura JSON serializable). El método `error` admite además un parámetro `Error` para adjuntar la traza. Este contexto y error se pasan a los transports para una posible serialización o reporte.
-- **Interfaz extensible.** Puedes proporcionar transports propios (por ejemplo, para enviar los logs a un servidor remoto o sistema de observabilidad). Un transport es una función que recibe el objeto `LogEntry` y puede ser síncrona o asíncrona.
-- **Fábrica simple.** La función `createLogger(options)` es un atajo para instanciar un logger con las opciones dadas.
+## 💡 ¿Por Qué Usarlo? / Why Use It?
 
-## API
+**ES:** Los Trainees abusan de usar crudos `console.log("llegó aquí")` en todos los archivos. Cuando la app crece a miles de líneas, la consola es una jungla de textos inútiles, perdiendo los errores reales, y en Producción, esos `console.log` arrastran memoria y ensucian la terminal de tus servidores estérilmente. El `Logger` corta el ruido permitiéndote silenciar todo a gusto, agregando sellos temporales y categorizando el output profesionalmente.
 
-### Tipos principales
+**EN:** Trainees abuse crude `console.log("made it here")` everywhere. The console eventually turns into an unreadable jungle tracing 10,000 files simultaneously. When shipping to Production, native logs drag massive unformatted CPU memory leaks. The `Logger` surgically slices pure noise, enables global muting, adds native timestamps, and categorizes variables into actual traceable logs securely.
 
-- **`LogLevel`** – Unión de cadenas: `"silent" | "error" | "warn" | "info" | "debug"`. Define la severidad del log.
-- **`LogEntry<TContext>`** – Objeto pasado a cada transport con las propiedades `level`, `message`, `namespace`, `timestamp`, `context` y `error`.
-- **`LogTransport`** – Función `(entry: LogEntry) => void | Promise<void>` que procesa una entrada de log. Los transports se ejecutan en secuencia y pueden ser asíncronos.
-- **`LoggerOptions`** – Configuración del constructor: `namespace?: string`, `level?: LogLevel`, `transports?: LogTransport[]`, `includeTimestamp?: boolean`.
+---
 
-### Clase `Logger`
+## 🚀 Implementación / Implementation
 
-```ts
-class Logger<TContext extends Record<string, unknown> = Record<string, unknown>> {
-  constructor(options?: LoggerOptions);
+### 1. Inicialización Nivelada / Instantiating Levels 
 
-  // Configuración
-  setLevel(level: LogLevel): void;
-  child(namespace: string): Logger<TContext>;
+**ES:** Definamos nuestro núcleo de logueo. Para Producción, generalmente ignoramos los "Debugs" superficiales.  
+**EN:** Set up our core engine. In Production deployments, we mostly mute trivial "Debug" outputs.
 
-  // Métodos de log
-  debug(message: string, context?: TContext): void;
-  info(message: string, context?: TContext): void;
-  warn(message: string, context?: TContext): void;
-  error(message: string, context?: TContext, error?: Error): void;
-  log(level: LogLevel, message: string, context?: TContext, error?: Error): void;
+```typescript
+import { createLogger, consoleTransportBrowser } from "bytekit";
 
-  // Nivel silencioso
-  static silent(): Logger;
-}
+// EN: Setting a universal logger for the active environment
+// ES: Configurando el log universal para nuestro entorno local:
 
-function createLogger(options?: LoggerOptions): Logger;
-```
-
-### Notas de implementación
-
-- El constructor combina los transports provistos con el transport por defecto según el entorno.
-- Cada método de log construye una entrada con `timestamp` y la distribuye a todos los transports.
-- La lógica `shouldLog` compara la prioridad del nivel pedido con el nivel configurado.
-
-## Ejemplos de uso
-
-### Logger básico con namespace
-
-```ts
-import { createLogger } from "bytekit";
-
-const logger = createLogger({ namespace: "users-service", level: "info" });
-
-logger.info("Usuarios sincronizados", { count: 42 });
-// → INFO [users-service] Usuarios sincronizados { count: 42 }
-
-logger.debug("Esto no se mostrará porque el nivel es info");
-```
-
-### Cambiar el nivel en tiempo de ejecución
-
-```ts
-logger.setLevel("debug");
-logger.debug("Modo verbose activado");
-```
-
-### Crear loggers hijos
-
-```ts
-const baseLogger = createLogger({ namespace: "app" });
-const apiLogger = baseLogger.child("api");
-const dbLogger = baseLogger.child("db");
-
-apiLogger.info("Request enviada", { url: "/users" });
-dbLogger.error("Error al conectar", undefined, new Error("timeout"));
-// Los mensajes se etiquetan como [app:api] y [app:db]
-```
-
-### Transport personalizado para registrar en un servidor
-
-```ts
-import { consoleTransportNode, createLogger } from "bytekit";
-
-const remoteTransport = async (entry) => {
-  await fetch("https://my-log-service.example/logs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(entry),
-  });
-};
-
-const logger = createLogger({
-  namespace: "orders",
-  transports: [consoleTransportNode({ includeTimestamp: false }), remoteTransport],
+const myLogger = createLogger({
+    // Silenciar logs absurdos (ES) / Mute low-priority text (EN)
+    level: "warn",  
+    
+    // De dónde sale la información primaria:
+    // Core label stating origin module:
+    namespace: "AuthService",
+    
+    // Dónde renderizarlos (Consola, Archivos, APIs...)
+    // Where they should be physically printed:
+    transports: [consoleTransportBrowser]
 });
-
-logger.warn("Pedido demorado", { orderId: 123 });
 ```
 
-### Uso en navegador
+### 2. Uso Estructurado Diario / Routine Tracing Use-Cases
+**ES:** Deja de pegar cadenas de texto complejas y confusas. Inyecta el error masivo crudo.  
+**EN:** Stop hacking confusing strings. Inject raw errors securely.
 
-En el navegador, el `Logger` utiliza `console.log` con estilos CSS para colorear los niveles y muestra los mensajes en la consola de DevTools. El uso es idéntico al de Node; simplemente importa `createLogger` o `Logger` desde `bytekit`.
+```typescript
+// ESTO YA NO PASARÁ AL TRANSPORT YA QUE "info" ES MENOS QUE EL "warn" 
+// THIS WON'T RENDER NOR DELAY EXECUTION SINCE "info" IS BENEATH "warn"
+myLogger.info("Usuario detectado.", { userId: 554 });
 
-## Instalación e importación
-
-```bash
-npm install bytekit
+try {
+    throw new Error("Contraseña corrupta.");
+} catch (error) {
+    // ESTE SÍ VA A PASAR Y ALARMAR EL PANEL (ES)
+    // THIS WILL REACH THE PANEL (EN)
+    myLogger.error("Falló la validación del Login", { rawError: error });
+}
 ```
 
-Importa el `Logger` directamente desde el submódulo para optimizar tu bundle:
+### 3. Namespace Hijos / Child Namespaces (Traceability)
+**ES:** Puedes derivar una sub-familia de un Módulo mayor, para saber de un solo vistazo dóde exactamente estalló un error heredando su configuración.  
+**EN:** Fork a sub-logger inherently cloning its parent config structure to instantly figure out exactly where exceptions blew out.
 
-```ts
-import { Logger, createLogger, consoleTransportNode, consoleTransportBrowser } from "bytekit/logger";
-```
+```typescript
+const apiLogger = createLogger({ namespace: "HttpApi" });
 
-También puedes importarlo desde el índice principal:
+// Crear un Hijo de Módulo (ES) / Cloning a Sub-Module (EN)
+const userEndpointLogger = apiLogger.child("UserModule"); 
 
-```ts
-import { Logger } from "bytekit";
+userEndpointLogger.warn("Limites de API casi excedidos");
+// OUTPUT TEXT: [WARN] [HttpApi:UserModule] Limites de API casi excedidos
 ```
 
 ---
 
-**💡 ¿Encontraste un error o tienes una sugerencia?** [Abre un issue](https://github.com/sebamar88/bytekit/issues) o contribuye al proyecto.
+## ⚡ El Secreto del Rendimiento (Isomorfismo)
+**ES:** Este logger es Isomorfo: Usar los `consoleTransport...` nativos detectan automáticamente si estás ejecutando en el Navegador Chrome para usar hermosos colores CSS, o en una estéril Terminal (Powershell) de Node.js donde pinta en colores ANSI para un rastreo backend sin necesidad de que modifiques tu código.

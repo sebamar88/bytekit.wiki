@@ -1,35 +1,46 @@
 # ApiClient
 
-> **Categoría:** Core | **[⬅️ Volver al índice](Home)**
-
-#### ApiClient
-
-`ApiClient` es el corazón de **Bytekit**. Es un cliente HTTP robusto construido sobre la API nativa `fetch`.  
-Mientras que `fetch` te obliga a escribir el mismo código repetitivo en cada llamada (parsear JSON, manejar errores, inyectar headers, escribir lógica de reintentos), `ApiClient` hace todo eso por ti **automáticamente**.
-
-## ¿Por qué usar ApiClient en lugar de Axios o Fetch?
-
-Imagina escribir código como un programador Senior sin tener que programar los detalles aburridos:
-- **Resiliencia Automática**: Si un servidor externo tarda en responder o la conexión falla por 1 segundo, `ApiClient` puede reintentar la llamada automáticamente.
-- **Circuit Breaker Incluido**: Al igual que un fusible eléctrico, si el servidor está caído, `ApiClient` detiene las peticiones temporalmente para no saturar tu aplicación.
-- **Validación de Esquemas (Zod / Valibot)**: Puedes obligar a que la respuesta del servidor coincida exactamente con lo que espera tu frontend. Si el backend cambia la estructura, `ApiClient` lo detecta antes de que tu aplicación colapse.
-- **Localización Automática**: Los errores de red se traducen solos a español o inglés ("Recurso no encontrado", "Debes iniciar sesión").
-- **Tipado Fuerte (TypeScript)**: Cada llamada devuelve exactamente el tipo que le indiques.
+> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
 
 ---
 
-## 🚀 1. Configuración Básica
+**🇺🇸 English:** 
+`ApiClient` is the heart of **Bytekit**. It is a brutally robust HTTP client wrapper built natively on top of the `fetch` API. While raw `fetch` forces you to write the same boilerplate constantly (JSON parsing, response ok validations, header injections, retrying logic), `ApiClient` does it all **automatically** and implicitly, treating network errors, schemas, timeouts and deduplications as first class citizens.
+   
+**🇪🇸 Español:**
+`ApiClient` es el corazón de **Bytekit**. Es un cliente HTTP robusto construido sobre la API nativa `fetch`. Mientras que `fetch` te obliga a escribir el mismo código repetitivo en cada llamada (parsear JSON, chequear status OK, inyectar headers, lógica de reintentos), `ApiClient` hace todo eso por ti **automáticamente**, tratando a la red asíncrona como un ciudadano de primera clase.
 
-El primer paso es crear una única instancia de tu cliente. Lo ideal es hacerlo en un archivo separado (ej. `api.ts`) y exportarlo al resto de tu aplicación.
+---
 
-```ts
+## 💡 ¿Por Qué Usarlo? / Why Use It over Axios or Fetch?
+
+**ES:** Imagina escribir código como un Arquitecto de Software sin programar tú mismo los detalles aburridos:
+- **Resiliencia Automática**: Si un servidor externo tarda en responder o hay pérdida de paquetes, reintenta automáticamente la llamada.
+- **Validación Zod / Valibot**: Obliga a que la respuesta del backend coincida con la interfaz esperada en tu App.
+- **Localización Automática**: Excepciones traducidas ("Recurso no encontrado") automáticamente a ES/EN.
+- **Tipado Fuerte**: Completa seguridad en TypeScript para cada interacción.
+
+**EN:** Imagine writing code like a Software Architect without having to program the annoying bits yourself:
+- **Automatic Resilience**: If an external server hangs or drops packets, it automatically heals by gracefully retrying calls.
+- **Zod / Valibot Validation**: Force incoming backend structures to match your expected pristine frontend state types.
+- **Auto Localization**: Translates exceptions ("Not Found", "Unauthorized") depending on user's active locale.
+- **Strongly Typed**: Total TypeScript safety across every single REST interaction.
+
+---
+
+## 🚀 1. Configuración Básica / Basic Configuration
+
+**ES:** Crea una única instancia de tu cliente en un archivo (ej. `api.ts`) y expórtalo unificadamente.  
+**EN:** Create a single instance wrapper of your client in a file (`api.ts`) and export it unified across your app.
+
+```typescript
 import { createApiClient } from "bytekit";
 
-// Instancia global de tu cliente HTTP
+// Global Instance / Instancia global
 export const api = createApiClient({ 
-    baseUrl: "https://api.tuproyecto.com/v1", // Toda petición empezará con esto
-    timeoutMs: 15000,                         // Si tarda más de 15 segundos, abortar
-    locale: "es",                             // Mensajes de error en español
+    baseUrl: "https://api.tuproyecto.com/v1", // Any path starts here / URL Base
+    timeoutMs: 15000,                         // Abort if taking over 15s / Tiempo max
+    locale: "es",                             // Error Language / Idioma
     defaultHeaders: {
         "Content-Type": "application/json",
         "Accept": "application/json"
@@ -39,180 +50,118 @@ export const api = createApiClient({
 
 ---
 
-## 🚀 2. Ejemplos de Peticiones Clásicas
+## 🚀 2. Uso Esencial / Core Usage Examples
 
-### Obtener datos (GET)
+### Leer Datos / Fetching (GET)
 
-Cuando hacemos un GET, podemos decirle a TypeScript exactamente qué esperamos recibir pasándole una Interfaz.
-
-```ts
+```typescript
 import { api } from "./api";
 
-interface Product {
-    id: number;
-    name: string;
-    price: number;
-}
+// ES: Interfaz estricta de lo que pediremos / EN: Strict response contract
+interface Product { id: number; name: string; }
 
-async function cargarProductos() {
+async function loadProducts() {
     try {
-        // La respuesta ya está "parseada" de JSON a Objeto, y tipada como Product[]
+        // ES: La respuesta ya es parseada automáticamente.
+        // EN: Response is implicitly JSON parsed by default.
         const productos = await api.get<Product[]>("/products");
-        console.log("¡Productos cargados!", productos);
+        console.log("Success!", productos);
     } catch (error) {
-        console.error("Falló la carga:", error.message);
+        console.error("Failed:", error.message);
     }
 }
 ```
 
-### Enviar datos (POST / PUT / PATCH)
+### Escribir y Actualizar (POST / PUT / PATCH)
 
-Para crear o actualizar datos, simplemente pasa tu objeto JavaScript directamente en tu método. `ApiClient` lo convertirá en JSON automáticamente.
+**ES:** Una API increíblemente intuitiva. Pasa el objeto JSON que quieres enviar *directamente* como el segundo argumento.  
+**EN:** An incredibly intuitive API. Just pass your JSON payload *directly* into the second argument.
 
-```ts
-interface CreateUserPayload {
-    name: string;
-    email: string;
-}
-
-interface UserResponse {
-    id: string;
-    name: string;
-    email: string;
-}
-
-async function registrarUsuario(formulario: CreateUserPayload) {
+```typescript
+async function createUser(payload: { name: string }) {
     try {
-        // ✅ FORMA INTUITIVA: Pasamos el objeto a enviar directamente como 2do parámetro
-        const newUser = await api.post<UserResponse>("/users", formulario);
+        // ✅ FORMA INTUITIVA (ES) / INTUITIVE SIGNATURE (EN):
+        const newUser = await api.post<{ id: string }>("/users", payload);
         
-        console.log(`Usuario creado con ID: ${newUser.id}`);
+        console.log(`Usuario creado (ES) / Created User (EN) : ${newUser.id}`);
         return newUser;
     } catch (error) {
-        console.error("No se pudo registrar:", error);
+        console.error("Creation failed:", error);
     }
-}
-```
-
-**Nota para versiones antiguas (v1.x)**: Si alguna vez ves código viejo usando `{ body: formulario }`, no te preocupes, ¡sigue funcionando! Pero la forma directa es mucho más clara.
-
-### Borrar datos (DELETE)
-
-```ts
-async function borrarCuenta(userId: string) {
-    // Retornamos { success: boolean } como tipado esperado
-    await api.delete<{ success: boolean }>(`/users/${userId}`);
-    alert("Cuenta eliminada exitosamente.");
 }
 ```
 
 ---
 
-## 🧠 3. Casos de Uso Avanzados (Como un Senior)
+## 🧠 3. Uso Senior / Advanced Mastery Use Cases
 
-### A. Interceptor: Agregar un Token de Autorización a cada llamada
-No escribas el token de usuario en cada petición. Usa un **Request Interceptor** para inyectar tus encabezados automáticamente.
+### A. Interceptores Diarios / Daily Interceptors
+**ES:** Agrega inyecciones de Tokens JWT automáticamente *antes* de que cada solicitud salga a internet.  
+**EN:** Add dynamic JWT token injections automatically *right before* a request hits the network layer.
 
-```ts
-const api = createApiClient({
+```typescript
+const secureApi = createApiClient({
   baseUrl: "https://api.example.com",
   interceptors: {
-    // Esta función se ejecuta JUSTO antes de enviar cualquier petición
     request: (url, options) => {
-      // Tomamos el token de donde lo tengas guardado (localStorage, State, etc)
-      const token = localStorage.getItem("mi_token_secreto");
+      const token = localStorage.getItem("jwt_token");
       
-      // Creamos una copia de los headers y le sumamos el Authorization: Bearer
+      // Creamos headers sanos (ES) / We clone pristine headers (EN)
       const headers = new Headers(options.headers);
-      if (token) {
-         headers.set("Authorization", `Bearer ${token}`);
-      }
+      if (token) headers.set("Authorization", `Bearer ${token}`);
 
-      // Devolvemos la URL y las Nuevas Opciones para que continúe la llamada
-      return [url, { ...options, headers }];
+      return [url, ...options, headers];
     }
   }
 });
 ```
 
-### B. Validación Extrema usando Zod
-Si el backend te promete que enviará `{ id: 1, name: "Producto" }`, pero por un error te envía `{ identificador: 1, titulo: "Producto" }`, tu aplicación Frontend va a estallar y mostrará pantallas blancas o "undefined".
-Solución: **Exige validación antes de devolver los datos**.
+### B. Validación Extrema Zod / Hardcore Validation
+**ES:** Si el backend rompe una propiedad (cambiando `name` por `titulo` silenciosamente), el Frontend va a estallar llenándose de variables `undefined` en pantalla. Obliga a validarlo primero con `validateResponse`.  
+**EN:** If the backend breaks a property silently, your React/Vue app will crash filled with `undefined` reads. Force strict validation check through `validateResponse` so the error stays contained inside an exception.
 
-```ts
-import { api } from "./api";
+```typescript
 import { z } from "zod";
-import { zodAdapter } from "bytekit"; // o valibotAdapter si usas Valibot
+import { zodAdapter } from "bytekit"; // o valibotAdapter / or valibotAdapter
 
-// 1. Definimos una "ley" o esquema estricto
-const UserSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  role: z.enum(["admin", "user"])
-});
+const UserSchema = z.object({ id: z.number(), name: z.string() });
 
-async function cargarUsuarioSeguro(id: number) {
-    // 2. Le pasamos validateResponse indicando el Schema.
-    // Si la respuesta no cumple la validación, arrojará un error enseguida, en lugar de 
-    // devolver datos corruptos a tu aplicación Frontend!
+async function loadSafeUser(id: number) {
+    // Si no coincide con Zod, lanzará Error antes de devolvértelo
+    // If it doesn't match Zod, it throws Exception before bleeding into your state
     const user = await api.get(`/users/${id}`, {
         validateResponse: zodAdapter(UserSchema)
     });
     
-    // Si llega a esta línea, garantizamos que user cumple todas las reglas
-    console.log(user.name, user.role); 
+    // Totalmente seguro usar / Totally safe to consume
+    return user.name; 
 }
 ```
 
-### C. Listados Complejos: Paginación, Orden y Búsqueda
-Muchas veces no quieres traer todos los usuarios, sino "La página 2, 10 resultados, ordenados por nombre y solo si el rol es Admin".
-`ApiClient` tiene un poderoso auxiliar llamado `getList`:
+### C. Reintentos y Resiliencia (Retries)
+**ES:** ¿Alguien caminando perdiendo cobertura celular 3G en pleno proceso de compra?  
+**EN:** Someone walking and losing 3G cellular data mid cross-transaction?
 
-```ts
-async function buscarAdminsPagina2() {
-    const response = await api.getList<User>("/users", {
-        pagination: { page: 2, limit: 10 },
-        sort: { field: "name", order: "asc" },
-        filters: { role: "admin" } // Generará ?role=admin&page=2&limit=10...
-    });
-
-    console.log(`Página actual: ${response.pagination.page}`);
-    console.log(`Total en la base de datos: ${response.pagination.total}`);
-    console.log(`Usuarios en esta página:`, response.data);
-}
-```
-
-### D. Reintentos Automáticos sobre redes inestables
-Puedes habilitar políticas de reintento (`RetryPolicy`). Si el usuario está en el tren y su 3G falla en el momento preciso de guardar un carrito, Bytekit lo volverá a intentar mágicamente en 1 segundo, salvando la venta.
-
-```ts
+```typescript
 const resilientApi = createApiClient({
     baseUrl: "https://api.store.com",
     retryPolicy: {
-        maxAttempts: 3,                 // Intentarlo 3 veces si falla
-        backoff: "exponential"          // Esperar 1s, luego 2s, luego 4s...
+        maxAttempts: 3,         // Try 3 times / Reintenta 3 veces
+        backoff: "exponential"  // 1s, 2s, 4s... delays between attempts
     }
 });
 
-// En una petición individual, si es muy sensible (como procesar un pago real), 
-// podemos pedir que NO se reintente para evitar cobros dobles.
-await resilientApi.post("/checkout", data, { skipRetry: true });
+// En peticiones puntuales sensibles a cobro doble, desactiva el reintento.
+// For extremely billing-sensitive actions, you can override retrying per-request.
+await resilientApi.post("/checkout-card", data, { skipRetry: true });
 ```
 
 ---
 
-## 🛠️ Resumen de Opciones por Solicitud (`RequestOptions`)
+## 🛠️ Parámetros Frecuentes / Frequent Options (`RequestOptions`)
 
-Aunque puedes pasar configuraciones al instanciar tu cliente (aplica para todo), puedes modificarlas **por petición única**. Como segundo (o tercer) parámetro al usar los métodos, estas son las opciones que puedes usar para tener el control total:
-
-- **`searchParams`**: Objeto para parámetros en URL (`{ status: "active" }` añade `?status=active`).
+Al hacer peticiones, el segundo (o tercer) parámetro es el objeto de control o *Options*:
+- **`searchParams`**: Objeto literal (`{ status: "active" }` añade `?status=active`).
 - **`headers`**: Encabezados personalizados.
-- **`timeoutMs`**: Sobrescribir el tiempo de espera máximo.
-- **`validateResponse`**: Validador de esquemas (Zod, Valibot).
-- **`skipRetry`**: Un `true` deshabilita los reintentos automáticos para esta petición puntual.
-- **`errorLocale`**: Fuerza a traducir los errores de red a un idioma específico (`"en" | "es"`).
-
-## 🎓 El Secreto Profesional de ApiClient
-Instanciarlo una vez y reusar el cliente pre-configurado garantiza que toda tu app maneje la conectividad de forma uniforme. Esto es la diferencia visual y arquitectónica entre los programadores expertos y los que escriben código empastado o "spaghetti".
-
-¿Encontraste un error o tienes una sugerencia? ¡[Abre un issue](https://github.com/sebamar88/bytekit/issues) o contribuye al proyecto!
+- **`timeoutMs`**: Aborta en caso extremo sólo para esa llamada.
+- **`skipRetry`**: Anular los intentos automáticos de la instancia.

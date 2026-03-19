@@ -1,159 +1,76 @@
 # RequestDeduplicator
 
-> **Categoría:** Core | **[⬅️ Volver al índice](Home)**
+> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
 
-`RequestDeduplicator` es una clase utilitaria diseñada para evitar que múltiples
-componentes hagan la misma petición HTTP al mismo tiempo. Si ya existe una
-petición "en vuelo" con la misma clave, se reutiliza la promesa original en
-lugar de lanzar una nueva llamada. Esto minimiza el tráfico redundante y
-asegura que todos los consumidores compartan la misma respuesta.
+---
 
-## ¿Qué hace?
+**🇺🇸 English:** 
+`RequestDeduplicator` intercepts in-flight asynchronous operations targeting identical external endpoints, merging them elegantly into a single outgoing physical HTTP call. Rather than dispatching 10 simultaneous identical `fetch` requests when 10 components blindly mount on the screen asking for exactly the same JSON, it physically executes the very first one, queues the other 9 listening components, and automatically fans out the successful response array symmetrically precisely the moment the solo survivor arrives.
+   
+**🇪🇸 Español:**
+`RequestDeduplicator` intercepta operaciones asíncronas idénticas (en vuelo) apuntando al mismo endpoint, fusionándolas elegantemente en una y solo una llamada HTTP física saliente. En vez de disparar 10 `fetch` al servidor porque tu app renderizó 10 componentes ciegos de UI en pantalla cargando el mismo Archivo, `RequestDeduplicator` ejecutará el 1ero genuinamente, listará los otros 9 en modo de espera esclavo, y distribuirá la misma respuesta simétricamente a todos cuando el viajero solitario llegue.
 
-- **Deduplicación de peticiones en vuelo**. Cuando llamas a `execute` con la
-  misma URL y opciones que una llamada anterior que aún no terminó, la
-  instancia retorna la misma `Promise` para ambos consumidores. Una vez que la
-  promesa se resuelve o rechaza, se elimina del mapa interno.
-- **Seguimiento de estadísticas**. Puedes obtener cuántas peticiones se han
-  deduplicado y el total de ejecuciones mediante `getStats()`. También puedes
-  resetear estas estadísticas con `resetStats()`.
-- **Peticiones en vuelo**. `getInFlightCount()` devuelve cuántas peticiones
-  siguen pendientes en ese momento.
-- **Limpieza**. Con `clear()` eliminas todas las promesas en vuelo y
-  reinicias las estadísticas.
-- **Claves personalizadas**. Por defecto, la clave es la URL y un string
-  ordenado de las opciones (query params), pero puedes pasar un
-  `keyGenerator` en el constructor para definir tu propia lógica de
-  deduplicación (por ejemplo, ignorar ciertos parámetros).
+---
 
-## API
+## 💡 ¿Por Qué Usarlo? / Why Use It?
 
-```ts
-class RequestDeduplicator {
-  constructor(config?: { keyGenerator?: (url: string, options?: Record<string, unknown>) => string });
+**ES:** Especialmente útil en interfaces basadas en componentes reactivos modernos (React, Vue) donde la encapsulación fuerza a cada Widget visual (como `DolarValueHeader`, `DolarValueSidebar`) a hacer "fetch" de su propia data ciegamente sin hablar entre ellos al montarse, destrozando el límite de Tráfico (Rate Limits) del Backend por un evidente error de sincronización de Frontend en paralelo. 
 
-  async execute<T>(url: string, fn: () => Promise<T>, options?: Record<string, unknown>): Promise<T>;
-  getStats(): { deduplicated: number; total: number; deduplicationRate: number };
-  getInFlightCount(): number;
-  clear(): void;
-  resetStats(): void;
+**EN:** Especially vital in modern React/Vue applications where absolute component encapsulation forces dozens of disparate visual elements (Widgets) to fetch their required endpoints independently without talking, breaking REST Rate Limits by executing the exact parallel hit 15 times over overlapping.
+
+---
+
+## 🚀 Implementación / Implementation
+
+### 1. Inicialización y Absorción / Setup & Intercepting Hits
+
+**ES:** Creamos nuestro Deduplicador (Embudo) maestro.   
+**EN:** Let's create our Master Deduplicator (Funnel).
+
+```typescript
+import { RequestDeduplicator } from "bytekit";
+
+// Crea la instancia que interceptará el cuello de botella (ES / EN)
+// Usually you'd set this up isolated beside the caching logic
+const networkDeduplicator = new RequestDeduplicator();
+
+// Este es el Widget "Lento y Caro" / "The expensive component call"
+async function widgetLentoCargar() {
+
+    // ES: "EXECUTE" envuelve la peticion, tomando una LLAVE única.
+    // EN: "EXECUTE" wraps your ping logic, tracking a strict unique KEY.
+    return networkDeduplicator.execute("UNIQUE_DOLAR_RATE_KEY", async () => {
+         return await api.get("/financial/rates");
+    });
 }
 ```
 
-### `new RequestDeduplicator([config])`
+### 2. El Caos Visual Demostrado / The Chaos Resolved
+**ES:** 3 UI Widgets ciegos llaman simultáneamente a la Base de Datos. Puesto que no hablan entre ellos, envían de golpe 3 Requests. MIRA LO QUE PASA.
+**EN:** 3 blind components mount up simultaneously hitting the DB logic blindly concurrently.
 
-Crea una nueva instancia. Puedes pasar un `keyGenerator` opcional que reciba
-`url` y `options` y devuelva un string. Dos peticiones con la misma clave se
-consideran duplicadas.
-
-### `execute(url, fn, [options])`
-
-- **url**: la URL o identificador de la petición.
-- **fn**: una función que devuelve una `Promise<T>`. Sólo se ejecuta la
-  primera vez que se llama con una clave; las llamadas duplicadas reciben
-  la misma promesa.
-- **options**: parámetros adicionales (por ejemplo, query params) que se usan
-  para generar la clave.
-
-Devuelve la `Promise` resultante. Si la función arroja un error, todas
-las llamadas duplicadas recibirán la misma excepción.
-
-### `getStats()`
-
-Devuelve un objeto con tres propiedades: `deduplicated`, `total` y
-`deduplicationRate` (la proporción de deduplicadas sobre el total).
-
-### `getInFlightCount()`
-
-Devuelve el número de peticiones que todavía están pendientes.
-
-### `clear()`
-
-Elimina todas las peticiones en vuelo y reinicia las estadísticas.
-
-### `resetStats()`
-
-Reinicia sólo las estadísticas sin afectar las peticiones en curso.
-
-## Ejemplos de uso
-
-### Peticiones duplicadas
-
-```ts
-const dedup = new RequestDeduplicator();
-let callCount = 0;
-const fn = async () => {
-  callCount++;
-  return { id: 1 };
-};
-
-const [result1, result2] = await Promise.all([
-  dedup.execute("/users/1", fn),
-  dedup.execute("/users/1", fn),
-]);
-console.log(callCount); // 1
-console.log(result1);   // { id: 1 }
-console.log(result2);   // { id: 1 }
-```
-
-En este ejemplo, la función `fn` sólo se ejecuta una vez a pesar de
-invocarse dos veces con la misma URL.
-
-### Peticiones diferentes
-
-```ts
-const dedup = new RequestDeduplicator();
-let callCount = 0;
-const fn = async () => {
-  callCount++;
-  return { id: callCount };
-};
-const [result1, result2] = await Promise.all([
-  dedup.execute("/users/1", fn),
-  dedup.execute("/users/2", fn),
-]);
-console.log(callCount); // 2
-console.log(result1);   // { id: 1 }
-console.log(result2);   // { id: 2 }
-```
-
-Como las URLs son distintas, se ejecuta la función dos veces【614260958500236†L23-L40】.
-
-### Generador de claves personalizado
-
-```ts
-const dedup = new RequestDeduplicator({
-  keyGenerator: (url, options) => {
-    // Solo se deduplica por URL, ignora las opciones
-    return url;
-  },
+```typescript
+// FRONTEND MONTA 3 VECES PARALELAS:
+// FRONTEND MOUNTS 3 FIRES OBLIVIOUSLY:
+Promise.all([
+    widgetLentoCargar(), // Petición Real que SÍ SALE / Raw ping sent!
+    widgetLentoCargar(), // IGNORADA! Espera a la Petición Real / Suspended 
+    widgetLentoCargar()  // IGNORADA! Espera a la Petición Real / Suspended
+]).then(results => {
+    
+    // Todos los componentes reciben un Objeto completo cada quien (ES)
+    // All of the components receive deep exact full payloads (EN)
+    console.log(results);
+    
+    // EL SERVIDOR BACKEND SOLO REGISTRÓ 1 SOLA VISITA (ES / EN)
+    // REAL REST ENDPOINT MERELY LOGGED 1 TRAFFIC HIT!
 });
-
-let callCount = 0;
-const fn = async () => {
-  callCount++;
-  return { id: callCount };
-};
-const [result1, result2] = await Promise.all([
-  dedup.execute("/users", fn, { page: 1 }),
-  dedup.execute("/users", fn, { page: 2 }),
-]);
-console.log(callCount); // 1
 ```
 
-Aquí, aunque se pasan opciones distintas, ambas llamadas se consideran
-iguales gracias al generador de claves personalizado.
+---
 
-## Consejos y buenas prácticas
+## 🎓 La Arquitectura Backend / Architectural Core 
 
-- Usa `RequestDeduplicator` en servicios donde la misma URL pueda ser
-  solicitada en paralelo por múltiples componentes (por ejemplo, en
-  fetchers globales o en caches). Así evitas cargar al servidor con
-  peticiones redundantes.
-- Si tus peticiones dependen de parámetros que no deberían deduplicar (como
-  timestamps o IDs de autenticación), define un `keyGenerator` que ignore
-  esos campos.
-- Después de que las peticiones se resuelvan, considera llamar a `clear()` si
-  no quieres que se acumulen estadísticas antiguas.
+**ES:** Integrar esto al interior primitivo del [ApiClient](ApiClient) convierte a tus desarrollos Junior estáticos en Software Enterprise masivamente optimizado. Combinado con [RequestCache](RequestCache), **una arquitectura invencible** nace: Si 10 componentes se abren en paralelo, `Deduplicator` bloquea 9. Si el 1ero falla, `RetryPolicy` revive la red. Una hora después, si alguien clica de nuevo, `RequestCache` lo atiende sin usar red resolviendo el dato de inmediato.
 
-¿Encontraste un error o tienes una sugerencia? ¡[Abre un issue](https://github.com/sebamar88/bytekit/issues) o contribuye al proyecto!
+**EN:** Embedding this deep down into Bytekit's own [ApiClient](ApiClient) elevates your statically crafted Junior components into heavily optimized Enterprise tier Software payloads. Merged next to [RequestCache](RequestCache), a flawless invulnerable architecture emerges: 10 blind components click concurrently -> `Deduplicator` drops 9. The final standing call loses WiFi edge -> `RetryPolicy` violently intercepts resends. An hour after successful mounting, checking back triggers `RequestCache` returning milliseconds later out of RAM bounds avoiding networking entirely.
