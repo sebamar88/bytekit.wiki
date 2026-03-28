@@ -1,85 +1,205 @@
-# Logger
+# 📝 Logger
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`Logger` establishes a robust, leveled, and structured logging module optimized for tracking application flow in multiple environments (Development vs Production). It cleanly manages output severity (Info, Warn, Error, Debug), isolates namespaces to identify precisely which module failed, and enables custom transports (Console output, File logging on Node, or Remote ingestion like Datadog).
-   
-**🇪🇸 Español:**
-`Logger` establece un módulo robusto, nivelado y estructurado de Logs (Registros de Consola) optimizado para rastrear tu aplicación entre diferentes entornos (Desarrollo vs Producción). Este módulo jerarquiza tu información (Info, Warning, Error), aísla "namespaces" para saber instantáneamente qué parte explotó y te permite inyectar Transportes (Para imprimir en Terminal de Node.js, Consola del Navegador, o remotamente hacia Datadog/Sentry).
+> **EN:** Isomorphic structured logger with namespaces, log levels, and pluggable transports for Node.js and browsers.
+>
+> **ES:** Logger estructurado isomórfico con namespaces, niveles de log y transportes intercambiables para Node.js y navegadores.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Los Trainees abusan de usar crudos `console.log("llegó aquí")` en todos los archivos. Cuando la app crece a miles de líneas, la consola es una jungla de textos inútiles, perdiendo los errores reales, y en Producción, esos `console.log` arrastran memoria y ensucian la terminal de tus servidores estérilmente. El `Logger` corta el ruido permitiéndote silenciar todo a gusto, agregando sellos temporales y categorizando el output profesionalmente.
-
-**EN:** Trainees abuse crude `console.log("made it here")` everywhere. The console eventually turns into an unreadable jungle tracing 10,000 files simultaneously. When shipping to Production, native logs drag massive unformatted CPU memory leaks. The `Logger` surgically slices pure noise, enables global muting, adds native timestamps, and categorizes variables into actual traceable logs securely.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización Nivelada / Instantiating Levels 
-
-**ES:** Definamos nuestro núcleo de logueo. Para Producción, generalmente ignoramos los "Debugs" superficiales.  
-**EN:** Set up our core engine. In Production deployments, we mostly mute trivial "Debug" outputs.
+## 📦 Import
 
 ```typescript
-import { createLogger, consoleTransportBrowser } from "bytekit";
-
-// EN: Setting a universal logger for the active environment
-// ES: Configurando el log universal para nuestro entorno local:
-
-const myLogger = createLogger({
-    // Silenciar logs absurdos (ES) / Mute low-priority text (EN)
-    level: "warn",  
-    
-    // De dónde sale la información primaria:
-    // Core label stating origin module:
-    namespace: "AuthService",
-    
-    // Dónde renderizarlos (Consola, Archivos, APIs...)
-    // Where they should be physically printed:
-    transports: [consoleTransportBrowser]
-});
+import {
+  Logger,
+  createLogger,
+  consoleTransportNode,
+  consoleTransportBrowser,
+} from "bytekit/logger";
+// or | o también:
+import { Logger, createLogger } from "bytekit";
 ```
 
-### 2. Uso Estructurado Diario / Routine Tracing Use-Cases
-**ES:** Deja de pegar cadenas de texto complejas y confusas. Inyecta el error masivo crudo.  
-**EN:** Stop hacking confusing strings. Inject raw errors securely.
+---
+
+## ⚙️ Constructor
 
 ```typescript
-// ESTO YA NO PASARÁ AL TRANSPORT YA QUE "info" ES MENOS QUE EL "warn" 
-// THIS WON'T RENDER NOR DELAY EXECUTION SINCE "info" IS BENEATH "warn"
-myLogger.info("Usuario detectado.", { userId: 554 });
+const logger = new Logger(options?: LoggerOptions);
+// or use the factory | o usa la factoría:
+const logger = createLogger(options?: LoggerOptions);
+```
 
-try {
-    throw new Error("Contraseña corrupta.");
-} catch (error) {
-    // ESTE SÍ VA A PASAR Y ALARMAR EL PANEL (ES)
-    // THIS WILL REACH THE PANEL (EN)
-    myLogger.error("Falló la validación del Login", { rawError: error });
+### LoggerOptions
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `namespace` | `string` | `undefined` | Prefix for log messages (e.g., `"api"`, `"auth"`) | Prefijo para mensajes de log |
+| `level` | `LogLevel` | `"debug"` (dev) / `"info"` (prod) | Minimum level to log | Nivel mínimo a registrar |
+| `transports` | `LogTransport[]` | *(auto-detected)* | Custom transport functions | Funciones de transporte personalizadas |
+| `includeTimestamp` | `boolean` | `undefined` | Include ISO timestamp in output | Incluir marca de tiempo ISO en la salida |
+
+### LogLevel (Priority / Prioridad)
+
+```
+silent (0) → error (1) → warn (2) → info (3) → debug (4)
+```
+
+> **EN:** Setting a level shows that level and everything more severe. For example, `"warn"` shows `warn` and `error`, but hides `info` and `debug`.
+>
+> **ES:** Establecer un nivel muestra ese nivel y todo lo más severo. Por ejemplo, `"warn"` muestra `warn` y `error`, pero oculta `info` y `debug`.
+
+---
+
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `debug` | `debug(message: string, context?: TContext)` | Logs at debug level | Registra en nivel debug |
+| `info` | `info(message: string, context?: TContext)` | Logs at info level | Registra en nivel info |
+| `warn` | `warn(message: string, context?: TContext)` | Logs at warn level | Registra en nivel warn |
+| `error` | `error(message: string, context?: TContext, error?: Error)` | Logs at error level with optional Error object | Registra en nivel error con objeto Error opcional |
+| `log` | `log(level: LogLevel, message: string, context?: TContext, error?: Error)` | Generic log method | Método de log genérico |
+| `setLevel` | `setLevel(level: LogLevel)` | Changes the minimum log level at runtime | Cambia el nivel mínimo en tiempo de ejecución |
+| `child` | `child(namespace: string): Logger` | Creates a child logger with a sub-namespace | Crea un logger hijo con sub-namespace |
+| `static silent` | `Logger.silent(): Logger` | Creates a logger that produces no output | Crea un logger que no produce salida |
+
+---
+
+## 🔌 Transports / Transportes
+
+> **EN:** Transports are functions that receive a `LogEntry` and decide how/where to output it. By default, Logger auto-picks the correct console transport based on the runtime environment.
+>
+> **ES:** Los transportes son funciones que reciben un `LogEntry` y deciden cómo/dónde mostrarlo. Por defecto, Logger elige automáticamente el transporte de consola correcto según el entorno de ejecución.
+
+### Built-in Transport Factories / Factorías de Transporte Incluidas
+
+| Factory / Factoría | Environment / Entorno | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `consoleTransportNode({ includeTimestamp? })` | Node.js | ANSI-colored output with `\x1b` codes | Salida con colores ANSI |
+| `consoleTransportBrowser({ includeTimestamp? })` | Browser | `%c` CSS-styled output | Salida con estilos CSS |
+
+### LogEntry Structure / Estructura de LogEntry
+
+```typescript
+interface LogEntry<TContext = Record<string, unknown>> {
+  level: LogLevel;
+  message: string;
+  namespace?: string;
+  timestamp: Date;
+  context?: TContext;
+  error?: Error;
 }
 ```
 
-### 3. Namespace Hijos / Child Namespaces (Traceability)
-**ES:** Puedes derivar una sub-familia de un Módulo mayor, para saber de un solo vistazo dóde exactamente estalló un error heredando su configuración.  
-**EN:** Fork a sub-logger inherently cloning its parent config structure to instantly figure out exactly where exceptions blew out.
+### Custom Transport Example / Ejemplo de Transporte Personalizado
 
 ```typescript
-const apiLogger = createLogger({ namespace: "HttpApi" });
+import type { LogTransport, LogEntry } from "bytekit/logger";
 
-// Crear un Hijo de Módulo (ES) / Cloning a Sub-Module (EN)
-const userEndpointLogger = apiLogger.child("UserModule"); 
+const httpTransport: LogTransport = async (entry: LogEntry) => {
+  await fetch("https://logs.example.com/ingest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      level: entry.level,
+      message: entry.message,
+      namespace: entry.namespace,
+      timestamp: entry.timestamp.toISOString(),
+      context: entry.context,
+      error: entry.error?.message,
+    }),
+  });
+};
 
-userEndpointLogger.warn("Limites de API casi excedidos");
-// OUTPUT TEXT: [WARN] [HttpApi:UserModule] Limites de API casi excedidos
+const logger = createLogger({
+  transports: [consoleTransportNode(), httpTransport],
+});
 ```
 
 ---
 
-## ⚡ El Secreto del Rendimiento (Isomorfismo)
-**ES:** Este logger es Isomorfo: Usar los `consoleTransport...` nativos detectan automáticamente si estás ejecutando en el Navegador Chrome para usar hermosos colores CSS, o en una estéril Terminal (Powershell) de Node.js donde pinta en colores ANSI para un rastreo backend sin necesidad de que modifiques tu código.
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
+
+```typescript
+import { createLogger } from "bytekit/logger";
+
+const logger = createLogger({ namespace: "app" });
+
+logger.debug("Application starting");
+logger.info("Server listening", { port: 3000 });
+logger.warn("Deprecated API called", { endpoint: "/v1/users" });
+logger.error("Failed to connect", {}, new Error("ECONNREFUSED"));
+```
+
+**Node.js output / Salida en Node.js:**
+```
+2026-03-27T10:00:00.000Z DEBUG [app] Application starting
+2026-03-27T10:00:00.001Z INFO  [app] Server listening { port: 3000 }
+2026-03-27T10:00:00.002Z WARN  [app] Deprecated API called { endpoint: '/v1/users' }
+2026-03-27T10:00:00.003Z ERROR [app] Failed to connect Error: ECONNREFUSED
+```
+
+### Child Loggers / Loggers Hijos
+
+```typescript
+const logger = createLogger({ namespace: "api" });
+const authLogger = logger.child("auth");
+const dbLogger = logger.child("db");
+
+authLogger.info("User logged in", { userId: "123" });
+// → INFO [api:auth] User logged in { userId: '123' }
+
+dbLogger.warn("Slow query detected", { queryMs: 1500 });
+// → WARN [api:db] Slow query detected { queryMs: 1500 }
+```
+
+### Changing Level at Runtime / Cambiar Nivel en Tiempo de Ejecución
+
+```typescript
+const logger = createLogger({ level: "info" });
+
+logger.debug("This is hidden");  // ❌ Not shown / No se muestra
+logger.info("This is shown");    // ✅ Shown / Se muestra
+
+logger.setLevel("debug");
+logger.debug("Now this is shown too"); // ✅ Shown / Se muestra
+```
+
+### Silent Logger (Testing) / Logger Silencioso (Testing)
+
+```typescript
+// EN: Perfect for unit tests — no console noise
+// ES: Perfecto para tests unitarios — sin ruido en consola
+const silentLogger = Logger.silent();
+silentLogger.error("This produces no output"); // Nothing happens
+```
+
+### Auto-detection / Detección Automática
+
+```typescript
+// EN: Logger auto-detects the environment and picks the right transport:
+//   - Node.js → consoleTransportNode (ANSI colors)
+//   - Browser → consoleTransportBrowser (CSS %c styles)
+// ES: Logger detecta automáticamente el entorno y elige el transporte correcto:
+//   - Node.js → consoleTransportNode (colores ANSI)
+//   - Browser → consoleTransportBrowser (estilos CSS %c)
+const logger = createLogger(); // Just works / Simplemente funciona
+```
+
+### Default Level by Environment / Nivel por Defecto según Entorno
+
+```typescript
+// NODE_ENV=production → default level is "info"
+// NODE_ENV=development (or unset) → default level is "debug"
+
+const logger = createLogger(); // Level is automatic / El nivel es automático
+```
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[ApiClient]] — Uses Logger internally for request/response logging / Usa Logger internamente para registrar solicitudes/respuestas
+- [[EnvManager]] — Read environment variables isomorphically / Leer variables de entorno de forma isomórfica

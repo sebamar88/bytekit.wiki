@@ -1,91 +1,147 @@
-# EnvManager
+# 🌍 EnvManager
 
-> **Category:** Helper | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`EnvManager` is a robust utility designed to handle environment variables safely and predictably in your frontend or backend applications. Instead of accessing `process.env.MY_VAR` and hoping it exists and is of the correct type, `EnvManager` allows you to define expected variables, strictly type them, supply default fallbacks, and prevent identical application crashes in production due to missing configuration.
-   
-**🇪🇸 Español:**
-`EnvManager` es una herramienta robusta diseñada para manejar variables de entorno de forma segura y predecible. En lugar de acceder ciegamente a `process.env.MI_VARIABLE` cruzando los dedos, `EnvManager` te permite exigir variables obligatorias, tiparlas estrictamente, proveer valores por defecto y evitar que la app explote en producción por una mala configuración.
+> **EN:** Isomorphic environment variable reader. Reads from `process.env` in Node.js and `import.meta.env` in browsers (Vite, etc.). Simple — just 3 methods.
+>
+> **ES:** Lector isomórfico de variables de entorno. Lee de `process.env` en Node.js e `import.meta.env` en navegadores (Vite, etc.). Simple — solo 3 métodos.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** ¿Alguna vez se cayó tu aplicación en producción porque olvidaste agregar una API_KEY en Vercel o AWS? `EnvManager` ataja ese problema. Te permite lanzar un error descriptivo en la inicialización o usar un fallback si no se encuentra.
-
-**EN:** Has your app ever completely crashed in production because someone forgot to add an API_KEY in Vercel or AWS? `EnvManager` catches this early. It throws a descriptive error on initialization or safely falls back if the variable is missing.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Basic Extraction / Extracción Básica
-**ES:** Obtén una variable asegurándote de que sea un `string`.  
-**EN:** Get a variable ensuring it is a string.
+## 📦 Import
 
 ```typescript
+import { EnvManager } from "bytekit/env-manager";
+// or | o también:
 import { EnvManager } from "bytekit";
-
-// ES: Extrae de forma segura. Si no existe, retorna undefined.
-// EN: Safely extracts. If it doesn't exist, returns undefined.
-const apiUrl = EnvManager.get("API_URL"); 
 ```
 
-### 2. Default Fallbacks / Valores por Defecto
-**ES:** Provee un valor de emergencia si la configuración no se provee. Ideal para entornos locales de desarrollo.  
-**EN:** Provide a fallback value if configuration is missing. Great for local development environments.
+---
+
+## ⚙️ Constructor
 
 ```typescript
-const timeout = EnvManager.get("REQUEST_TIMEOUT", "5000"); // '5000' si no existe
+const env = new EnvManager();
 ```
 
-### 3. Strict Typing / Tipado Estricto (Numbers, Booleans)
-**ES:** A menudo, las variables de entorno siempre son texto (`"true"`, `"10"`). EnvManager las convierte a tipos reales de forma confiable.  
-**EN:** Environment variables are always text strings. EnvManager converts them to actual boolean or number types reliably.
+> **EN:** No arguments needed. EnvManager auto-detects the runtime (Node.js vs browser) and reads from the appropriate source.
+>
+> **ES:** No necesita argumentos. EnvManager detecta automáticamente el entorno (Node.js vs navegador) y lee de la fuente apropiada.
 
-```typescript
-// Convierte "true"/"false" (texto) a boolean real (true/false)
-const isDebugMode = EnvManager.getBoolean("DEBUG_MODE", false);
+---
 
-// Convierte "8080" (texto) al número real 8080
-const port = EnvManager.getNumber("PORT", 3000); 
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `get` | `get(name: string): string \| undefined` | Returns the variable value, or `undefined` if not set | Devuelve el valor de la variable, o `undefined` si no existe |
+| `require` | `require(name: string): string` | Returns the value or **throws** if missing | Devuelve el valor o **lanza un error** si falta |
+| `isProd` | `isProd(): boolean` | Returns `true` if `NODE_ENV` or `MODE` is `"production"` | Devuelve `true` si `NODE_ENV` o `MODE` es `"production"` |
+
+---
+
+## 🧠 How It Works / Cómo Funciona
+
+> **EN:** EnvManager checks at construction time whether `window` exists. In **Node.js**, it reads from `process.env`. In the **browser**, it reads from `import.meta.env` (standard in Vite, Astro, SvelteKit, etc.). The `isProd()` method checks both `NODE_ENV` and `MODE` to work correctly in either environment.
+>
+> **ES:** EnvManager verifica en el momento de construcción si `window` existe. En **Node.js**, lee de `process.env`. En el **navegador**, lee de `import.meta.env` (estándar en Vite, Astro, SvelteKit, etc.). El método `isProd()` revisa tanto `NODE_ENV` como `MODE` para funcionar correctamente en ambos entornos.
+
+```
+┌──────────┐        ┌──────────────────────┐
+│  Node.js │ ──────▶│   process.env        │
+└──────────┘        └──────────────────────┘
+
+┌──────────┐        ┌──────────────────────┐
+│  Browser │ ──────▶│   import.meta.env    │
+│ (Vite)   │        └──────────────────────┘
+└──────────┘
 ```
 
-### 4. Required Variables (Fail-Fast) / Variables Obligatorias
-**ES:** Las de tipo `require()` garantizarán que tu aplicación NO siga adelante si falta un secreto vital.  
-**EN:** The `require()` methods guarantee your app DOES NOT proceed if a vital secret is missing.
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
 
 ```typescript
-try {
-    // Si JWT_SECRET no existe, lanzará una Excepción clara.
-    const secret = EnvManager.require("JWT_SECRET");
-} catch (error) {
-    console.error("Critical Configuration Error:", error);
-    process.exit(1);
+import { EnvManager } from "bytekit/env-manager";
+
+const env = new EnvManager();
+
+// EN: Read an optional variable
+// ES: Leer una variable opcional
+const apiUrl = env.get("API_URL");
+console.log(apiUrl); // "https://api.example.com" or undefined
+```
+
+### Required Variable / Variable Obligatoria
+
+```typescript
+const env = new EnvManager();
+
+// EN: Throws if DATABASE_URL is not set — fail fast
+// ES: Lanza error si DATABASE_URL no está definida — falla rápido
+const dbUrl = env.require("DATABASE_URL");
+// Error: "Missing environment variable: DATABASE_URL"
+```
+
+### Environment Detection / Detección de Entorno
+
+```typescript
+const env = new EnvManager();
+
+if (env.isProd()) {
+  // EN: Production-only logic
+  // ES: Lógica solo para producción
+  enableAnalytics();
+  disableDebugLogs();
+} else {
+  // EN: Development mode
+  // ES: Modo desarrollo
+  enableDevTools();
 }
 ```
 
----
-
-## 🎓 Best Practice / Mejor Práctica
-
-**ES:** Crea un archivo `config.ts` o `env.ts` donde exportes un objeto congelado. Así, en vez de buscar variables por todas partes, tienes un punto central de verdad.  
-**EN:** Create a `config.ts` file where you export a frozen configuration object. This gives you a single source of truth instead of scattering variables everywhere.
+### Configuration Pattern / Patrón de Configuración
 
 ```typescript
-// src/config.ts
-import { EnvManager } from "bytekit";
+import { EnvManager } from "bytekit/env-manager";
+import { ApiClient } from "bytekit/api-client";
 
-export const ENV = Object.freeze({
-    API_URL: EnvManager.require("API_URL"),
-    TIMEOUT: EnvManager.getNumber("API_TIMEOUT_MS", 15000),
-    IS_PROD: EnvManager.getBoolean("PROD_MODE", false)
+const env = new EnvManager();
+
+const client = new ApiClient({
+  baseUrl: env.require("VITE_API_URL"),
+  defaultHeaders: {
+    Authorization: `Bearer ${env.require("VITE_API_TOKEN")}`,
+  },
 });
-
-// En el resto de tu app / Everywhere else:
-// import { ENV } from './config';
-// console.log(ENV.API_URL);
 ```
+
+### Safe Fallback / Valor por Defecto Seguro
+
+```typescript
+const env = new EnvManager();
+
+// EN: Use get() with a fallback for optional config
+// ES: Usa get() con un valor por defecto para configuración opcional
+const port = env.get("PORT") ?? "3000";
+const logLevel = env.get("LOG_LEVEL") ?? "info";
+```
+
+---
+
+## ⚠️ Important Notes / Notas Importantes
+
+> **EN:** In browser environments (Vite), only variables prefixed with `VITE_` are exposed to client-side code. This is a Vite security feature, not a bytekit limitation.
+>
+> **ES:** En entornos de navegador (Vite), solo las variables con prefijo `VITE_` se exponen al código del cliente. Esta es una característica de seguridad de Vite, no una limitación de bytekit.
+
+> **EN:** `EnvManager` is an **instance-based** class (not static). Create an instance with `new EnvManager()`.
+>
+> **ES:** `EnvManager` es una clase **basada en instancias** (no estática). Crea una instancia con `new EnvManager()`.
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[Logger]] — Adjusts default log level based on environment / Ajusta el nivel de log por defecto según el entorno
+- [[ApiClient]] — HTTP client that can be configured with env variables / Cliente HTTP configurable con variables de entorno

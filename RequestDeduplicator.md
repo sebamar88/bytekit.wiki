@@ -1,76 +1,192 @@
-# RequestDeduplicator
+# 🔗 RequestDeduplicator
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`RequestDeduplicator` intercepts in-flight asynchronous operations targeting identical external endpoints, merging them elegantly into a single outgoing physical HTTP call. Rather than dispatching 10 simultaneous identical `fetch` requests when 10 components blindly mount on the screen asking for exactly the same JSON, it physically executes the very first one, queues the other 9 listening components, and automatically fans out the successful response array symmetrically precisely the moment the solo survivor arrives.
-   
-**🇪🇸 Español:**
-`RequestDeduplicator` intercepta operaciones asíncronas idénticas (en vuelo) apuntando al mismo endpoint, fusionándolas elegantemente en una y solo una llamada HTTP física saliente. En vez de disparar 10 `fetch` al servidor porque tu app renderizó 10 componentes ciegos de UI en pantalla cargando el mismo Archivo, `RequestDeduplicator` ejecutará el 1ero genuinamente, listará los otros 9 en modo de espera esclavo, y distribuirá la misma respuesta simétricamente a todos cuando el viajero solitario llegue.
+> **EN:** Deduplicates in-flight requests so multiple consumers calling the same endpoint at the same time share a single promise instead of firing duplicate network requests.
+>
+> **ES:** Deduplica solicitudes en vuelo para que múltiples consumidores que llaman al mismo endpoint al mismo tiempo compartan una sola promesa en vez de disparar solicitudes de red duplicadas.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Especialmente útil en interfaces basadas en componentes reactivos modernos (React, Vue) donde la encapsulación fuerza a cada Widget visual (como `DolarValueHeader`, `DolarValueSidebar`) a hacer "fetch" de su propia data ciegamente sin hablar entre ellos al montarse, destrozando el límite de Tráfico (Rate Limits) del Backend por un evidente error de sincronización de Frontend en paralelo. 
-
-**EN:** Especially vital in modern React/Vue applications where absolute component encapsulation forces dozens of disparate visual elements (Widgets) to fetch their required endpoints independently without talking, breaking REST Rate Limits by executing the exact parallel hit 15 times over overlapping.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización y Absorción / Setup & Intercepting Hits
-
-**ES:** Creamos nuestro Deduplicador (Embudo) maestro.   
-**EN:** Let's create our Master Deduplicator (Funnel).
+## 📦 Import
 
 ```typescript
+import { RequestDeduplicator } from "bytekit/request-deduplicator";
+// or | o también:
 import { RequestDeduplicator } from "bytekit";
+```
 
-// Crea la instancia que interceptará el cuello de botella (ES / EN)
-// Usually you'd set this up isolated beside the caching logic
-const networkDeduplicator = new RequestDeduplicator();
+---
 
-// Este es el Widget "Lento y Caro" / "The expensive component call"
-async function widgetLentoCargar() {
+## ⚙️ Constructor
 
-    // ES: "EXECUTE" envuelve la peticion, tomando una LLAVE única.
-    // EN: "EXECUTE" wraps your ping logic, tracking a strict unique KEY.
-    return networkDeduplicator.execute("UNIQUE_DOLAR_RATE_KEY", async () => {
-         return await api.get("/financial/rates");
-    });
+```typescript
+const dedup = new RequestDeduplicator(config?: DeduplicatorConfig);
+```
+
+### DeduplicatorConfig
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `keyGenerator` | `(url: string, options?: Record<string, unknown>) => string` | *(url + sorted options)* | Custom function to derive a dedup key | Función personalizada para derivar la clave de deduplicación |
+
+---
+
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `execute` | `execute<T>(url: string, fn: () => Promise<T>, options?: Record<string, unknown>): Promise<T>` | Executes `fn` or returns an existing in-flight promise for the same key | Ejecuta `fn` o devuelve una promesa en vuelo existente para la misma clave |
+| `getStats` | `getStats(): DeduplicatorStats` | Returns deduplication statistics | Devuelve estadísticas de deduplicación |
+| `getInFlightCount` | `getInFlightCount(): number` | Returns the number of currently in-flight requests | Devuelve el número de solicitudes actualmente en vuelo |
+| `clear` | `clear(): void` | Clears all in-flight requests and resets stats | Limpia todas las solicitudes en vuelo y reinicia estadísticas |
+| `resetStats` | `resetStats(): void` | Resets counters without clearing in-flight requests | Reinicia contadores sin limpiar solicitudes en vuelo |
+
+### DeduplicatorStats
+
+```typescript
+interface DeduplicatorStats {
+  deduplicated: number;      // Requests that shared an existing promise / Solicitudes que compartieron una promesa existente
+  total: number;             // Total execute() calls / Llamadas totales a execute()
+  deduplicationRate: number; // deduplicated / total (0–1) / Tasa de deduplicación (0–1)
 }
 ```
 
-### 2. El Caos Visual Demostrado / The Chaos Resolved
-**ES:** 3 UI Widgets ciegos llaman simultáneamente a la Base de Datos. Puesto que no hablan entre ellos, envían de golpe 3 Requests. MIRA LO QUE PASA.
-**EN:** 3 blind components mount up simultaneously hitting the DB logic blindly concurrently.
+---
+
+## 🧠 How It Works / Cómo Funciona
+
+> **EN:** When `execute()` is called, RequestDeduplicator generates a key from the URL (and optional options). If a request with the same key is already in-flight, the **same promise** is returned to all callers. Once the original promise resolves or rejects, the entry is removed and future calls create a new request.
+>
+> **ES:** Cuando se llama a `execute()`, RequestDeduplicator genera una clave a partir de la URL (y opciones opcionales). Si una solicitud con la misma clave ya está en vuelo, la **misma promesa** se devuelve a todos los llamadores. Una vez que la promesa original se resuelve o rechaza, la entrada se elimina y futuras llamadas crean una nueva solicitud.
+
+```
+Caller A ──┐
+            ├──▶ execute("/users") ──▶ fetch("/users") ──▶ Response
+Caller B ──┘         ↑                                        │
+                     │       same promise shared               │
+                     └─────────────────────────────────────────┘
+
+(Only ONE network request is made / Solo se hace UNA solicitud de red)
+```
+
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
 
 ```typescript
-// FRONTEND MONTA 3 VECES PARALELAS:
-// FRONTEND MOUNTS 3 FIRES OBLIVIOUSLY:
-Promise.all([
-    widgetLentoCargar(), // Petición Real que SÍ SALE / Raw ping sent!
-    widgetLentoCargar(), // IGNORADA! Espera a la Petición Real / Suspended 
-    widgetLentoCargar()  // IGNORADA! Espera a la Petición Real / Suspended
-]).then(results => {
-    
-    // Todos los componentes reciben un Objeto completo cada quien (ES)
-    // All of the components receive deep exact full payloads (EN)
-    console.log(results);
-    
-    // EL SERVIDOR BACKEND SOLO REGISTRÓ 1 SOLA VISITA (ES / EN)
-    // REAL REST ENDPOINT MERELY LOGGED 1 TRAFFIC HIT!
+import { RequestDeduplicator } from "bytekit/request-deduplicator";
+
+const dedup = new RequestDeduplicator();
+
+// EN: Even if called 3 times simultaneously, only 1 fetch is made
+// ES: Aunque se llame 3 veces simultáneamente, solo se hace 1 fetch
+const [r1, r2, r3] = await Promise.all([
+  dedup.execute("/api/users", () => fetch("/api/users").then(r => r.json())),
+  dedup.execute("/api/users", () => fetch("/api/users").then(r => r.json())),
+  dedup.execute("/api/users", () => fetch("/api/users").then(r => r.json())),
+]);
+
+// r1 === r2 === r3 (same reference / misma referencia)
+```
+
+### In a React Hook / En un Hook de React
+
+```typescript
+const dedup = new RequestDeduplicator();
+
+function useUser(id: string) {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    // EN: If multiple components render with the same id,
+    //     only one request is made
+    // ES: Si múltiples componentes renderizan con el mismo id,
+    //     solo se hace una solicitud
+    dedup
+      .execute(`/api/users/${id}`, () =>
+        fetch(`/api/users/${id}`).then(r => r.json())
+      )
+      .then(setUser);
+  }, [id]);
+
+  return user;
+}
+```
+
+### With Options / Con Opciones
+
+```typescript
+// EN: Different options = different dedup keys
+// ES: Diferentes opciones = diferentes claves de deduplicación
+await dedup.execute(
+  "/api/users",
+  () => fetch("/api/users?role=admin").then(r => r.json()),
+  { role: "admin" }
+);
+
+await dedup.execute(
+  "/api/users",
+  () => fetch("/api/users?role=guest").then(r => r.json()),
+  { role: "guest" }
+);
+// These are separate requests / Estas son solicitudes separadas
+```
+
+### Monitoring Stats / Monitorear Estadísticas
+
+```typescript
+const stats = dedup.getStats();
+
+console.log(`Total calls: ${stats.total}`);
+console.log(`Deduplicated: ${stats.deduplicated}`);
+console.log(`Dedup rate: ${(stats.deduplicationRate * 100).toFixed(1)}%`);
+console.log(`In-flight now: ${dedup.getInFlightCount()}`);
+```
+
+### Error Handling / Manejo de Errores
+
+```typescript
+// EN: If the original request fails, ALL consumers receive the same error
+// ES: Si la solicitud original falla, TODOS los consumidores reciben el mismo error
+try {
+  await dedup.execute("/api/data", async () => {
+    throw new Error("Network failure");
+  });
+} catch (error) {
+  console.error(error.message); // "Network failure"
+}
+
+// EN: After failure, the in-flight entry is removed,
+//     so the next call creates a fresh request
+// ES: Después del fallo, la entrada en vuelo se elimina,
+//     por lo que la siguiente llamada crea una solicitud nueva
+```
+
+### Custom Key Generator / Generador de Claves Personalizado
+
+```typescript
+const dedup = new RequestDeduplicator({
+  keyGenerator: (url, options) => {
+    // EN: Deduplicate based on URL path only (ignore query string)
+    // ES: Deduplicar basándose solo en la ruta de URL (ignorar query string)
+    return new URL(url, "http://localhost").pathname;
+  },
 });
 ```
 
 ---
 
-## 🎓 La Arquitectura Backend / Architectural Core 
+## ⚠️ Important Notes / Notas Importantes
 
-**ES:** Integrar esto al interior primitivo del [ApiClient](ApiClient) convierte a tus desarrollos Junior estáticos en Software Enterprise masivamente optimizado. Combinado con [RequestCache](RequestCache), **una arquitectura invencible** nace: Si 10 componentes se abren en paralelo, `Deduplicator` bloquea 9. Si el 1ero falla, `RetryPolicy` revive la red. Una hora después, si alguien clica de nuevo, `RequestCache` lo atiende sin usar red resolviendo el dato de inmediato.
+> **EN:** Deduplication only applies to **in-flight** requests. Once a request completes, the next call to `execute()` with the same key will start a new request. If you need caching of completed responses, combine with [[RequestCache]].
+>
+> **ES:** La deduplicación solo aplica a solicitudes **en vuelo**. Una vez que una solicitud se completa, la siguiente llamada a `execute()` con la misma clave iniciará una nueva solicitud. Si necesitas cachear respuestas completadas, combina con [[RequestCache]].
 
-**EN:** Embedding this deep down into Bytekit's own [ApiClient](ApiClient) elevates your statically crafted Junior components into heavily optimized Enterprise tier Software payloads. Merged next to [RequestCache](RequestCache), a flawless invulnerable architecture emerges: 10 blind components click concurrently -> `Deduplicator` drops 9. The final standing call loses WiFi edge -> `RetryPolicy` violently intercepts resends. An hour after successful mounting, checking back triggers `RequestCache` returning milliseconds later out of RAM bounds avoiding networking entirely.
+---
+
+## 🔗 See Also / Véase También
+
+- [[RequestCache]] — Cache completed responses with TTL / Cachear respuestas completadas con TTL
+- [[RateLimiter]] — Limit request frequency per URL / Limitar frecuencia de solicitudes por URL
+- [[ApiClient]] — HTTP client that can integrate deduplication / Cliente HTTP que puede integrar deduplicación

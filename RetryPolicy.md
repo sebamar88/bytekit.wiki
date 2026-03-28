@@ -1,68 +1,179 @@
-# RetryPolicy
+# 🔄 RetryPolicy
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`RetryPolicy` implements advanced auto-retransmission and self-healing algorithms for asynchronous operations inherently prone to sudden failures (like API REST HTTP pings spanning oceanic distances). Rather than giving up the instant an action fails, `RetryPolicy` meticulously schedules sequential subsequent attempts backed gracefully by customizable delays, exponential pacing (backoff), and timeout ceilings guaranteeing the interface ultimately survives intermittent data drops natively.
-   
-**🇪🇸 Español:**
-`RetryPolicy` implementa avanzados algoritmos de retransmisión y auto-sanación para operaciones asíncronas muy propensas a fallar ocasionalmente (como peticiones HTTP cruzando continentes). En vez de rendirse al instante en que una red falla, `RetryPolicy` interviene y repite meticulosamente la acción usando retrasos controlados (backoffs exponenciales), garantizando que tu sistema Frontend o Backend esquive inteligentemente los microcortes de Internet sin que tu usuario se entere.
+> **EN:** Automatic retry logic with exponential backoff and jitter for resilient HTTP operations.
+>
+> **ES:** Lógica de reintentos automáticos con retroceso exponencial y jitter para operaciones HTTP resilientes.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Un celular atravesando un túnel en tren perderá cobertura un instante. Si está comprando un billete y hace clic en "Pagar", `fetch` fallará tirando un Error Fatal en rojo. Todo se arruina por 1 segundo sin señal. Envolver tu función con una `RetryPolicy` hará que si la línea se cae, el sistema suspire y vuelva a lanzar la petición sutilmente luego de unos segundos, consiguiendo la aprobación de pago antes de devolver error. 
-
-**EN:** A phone driving through a mountain tunnel drops mobile coverage abruptly. Hitting "Pay Cart" executes native `fetch` throwing severe Fatal Exception. Deal breaks completely for a 1-second physical problem. Wrapping the payment function through `RetryPolicy` gracefully forces the machine to wait it out, trying exactly later 2 or 3 times silently securing the backend transaction gracefully.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Parámetros / Establishing the Net
-**ES:** Definamos las variables del reintento de "Auto-Sanado". ¿Le damos 3 intentos separados cada vez por más segundos?  
-**EN:** Let's set the "Self-Healing" boundary parameters. Do we give 3 consecutive tries spaced out by exponentially increasing second-gaps?
+## 📦 Import
 
 ```typescript
-import { retry } from "bytekit";
-
-// Acción propensa a fallos (ES) / Error-prone raw action (EN)
-async function procesarPeticionInestable() {
-    console.log("Intentando conectarme...");
-    return await fetch("https://micro-servicio-inestable.com/status");
-}
+import { RetryPolicy } from "bytekit/retry-policy";
+// or | o también:
+import { RetryPolicy } from "bytekit";
 ```
 
-### 2. Auto-Reintento con Expansión Exponencial / Exponential Auto-Retry 
-**ES:** La verdadera magia recae en forzar la ejecución envolviéndola en las reglas de reintento.  
-**EN:** Executing sheer magic by rigorously enveloping the execution in survival parameters.
+---
+
+## ⚙️ Constructor
 
 ```typescript
-// Envolver o Forzar (ES) / Enforcing bounds (EN)
+const retry = new RetryPolicy(config?: RetryConfig);
+```
+
+### RetryConfig
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `maxAttempts` | `number` | `3` | Maximum number of attempts | Número máximo de intentos |
+| `initialDelayMs` | `number` | `100` | Initial delay in milliseconds | Retardo inicial en milisegundos |
+| `maxDelayMs` | `number` | `10000` | Maximum delay cap in milliseconds | Límite máximo de retardo en milisegundos |
+| `backoffMultiplier` | `number` | `2` | Multiplier for exponential backoff | Multiplicador para retroceso exponencial |
+| `shouldRetry` | `(error: Error, attempt: number) => boolean` | *(built-in)* | Custom function to decide if retry is needed | Función personalizada para decidir si reintentar |
+
+---
+
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `execute` | `execute<T>(fn: () => Promise<T>): Promise<T>` | Executes `fn` with automatic retries | Ejecuta `fn` con reintentos automáticos |
+| `getConfig` | `getConfig(): RetryConfig` | Returns current configuration | Devuelve la configuración actual |
+
+---
+
+## 🧠 How It Works / Cómo Funciona
+
+> **EN:** RetryPolicy wraps an async function and automatically retries on failure. Each retry waits longer than the previous one using **exponential backoff** — the delay doubles each time (multiplied by `backoffMultiplier`). A random **jitter** (±10%) is added to prevent multiple clients from retrying at the exact same moment (thundering herd problem).
+>
+> **ES:** RetryPolicy envuelve una función asíncrona y reintenta automáticamente ante fallos. Cada reintento espera más que el anterior usando **retroceso exponencial** — el retardo se duplica cada vez (multiplicado por `backoffMultiplier`). Se añade un **jitter** aleatorio (±10%) para evitar que múltiples clientes reintenten en el mismo instante (problema de estampida).
+
+### Delay Formula / Fórmula de Retardo
+
+```
+delay = min(initialDelayMs × backoffMultiplier^(attempt-1) + jitter, maxDelayMs)
+```
+
+**Example with defaults / Ejemplo con valores por defecto:**
+
+| Attempt / Intento | Base Delay | With Jitter (approx.) |
+|---|---|---|
+| 1 | 100 ms | ~100–110 ms |
+| 2 | 200 ms | ~200–220 ms |
+| 3 | 400 ms | ~400–440 ms |
+
+### Default Retryable Errors / Errores Reintentables por Defecto
+
+> **EN:** By default, RetryPolicy retries when it encounters these conditions:
+>
+> **ES:** Por defecto, RetryPolicy reintenta cuando encuentra estas condiciones:
+
+| Condition / Condición | Description (EN) | Descripción (ES) |
+|---|---|---|
+| Status `408` | Request Timeout | Tiempo de espera agotado |
+| Status `429` | Too Many Requests | Demasiadas solicitudes |
+| Status `≥ 500` | Server errors | Errores del servidor |
+| Network errors | `timeout`, `network`, `ECONNREFUSED`, `ECONNRESET` | Errores de red |
+
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
+
+```typescript
+import { RetryPolicy } from "bytekit/retry-policy";
+
+const retry = new RetryPolicy();
+
+const data = await retry.execute(async () => {
+  const res = await fetch("https://api.example.com/data");
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`);
+    (err as any).status = res.status;
+    throw err;
+  }
+  return res.json();
+});
+```
+
+### Custom Configuration / Configuración Personalizada
+
+```typescript
+const retry = new RetryPolicy({
+  maxAttempts: 5,
+  initialDelayMs: 200,
+  maxDelayMs: 30000,
+  backoffMultiplier: 3,
+});
+
+await retry.execute(() => fetchCriticalData());
+```
+
+### Custom shouldRetry / shouldRetry Personalizado
+
+```typescript
+// EN: Only retry on 429 (rate limit) errors
+// ES: Solo reintentar en errores 429 (límite de tasa)
+const retry = new RetryPolicy({
+  maxAttempts: 4,
+  shouldRetry: (error, attempt) => {
+    const status = (error as any).status;
+    return status === 429;
+  },
+});
+```
+
+### With ApiClient / Con ApiClient
+
+```typescript
+import { ApiClient } from "bytekit/api-client";
+
+const client = new ApiClient({
+  baseUrl: "https://api.example.com",
+  retryPolicy: {
+    maxAttempts: 3,
+    initialDelayMs: 500,
+  },
+});
+
+// EN: All requests automatically use retry policy
+// ES: Todas las solicitudes usan la política de reintentos automáticamente
+const users = await client.get("/users");
+```
+
+### Inspecting Config / Inspeccionar Configuración
+
+```typescript
+const retry = new RetryPolicy({ maxAttempts: 5 });
+const config = retry.getConfig();
+
+console.log(config.maxAttempts);       // 5
+console.log(config.initialDelayMs);    // 100
+console.log(config.maxDelayMs);        // 10000
+console.log(config.backoffMultiplier); // 2
+```
+
+---
+
+## ⚠️ Important Notes / Notas Importantes
+
+> **EN:** The `execute` method re-throws the last error if all attempts are exhausted. Always wrap calls in try/catch if you need to handle the final failure.
+>
+> **ES:** El método `execute` re-lanza el último error si se agotan todos los intentos. Siempre envuelve las llamadas en try/catch si necesitas manejar el fallo final.
+
+```typescript
 try {
-    const data = await retry(procesarPeticionInestable, {
-        maxAttempts: 3,         // Intentará 3 veces antes de rendirse / Try 3 caps
-        delayMs: 1000,          // Arrancará esperando 1 Seg. / Sleep 1s
-        backoff: "exponential"  // 2er Intento esperará 2s, 3er esperará 4s
-    });
-    
-    // Si llega aquí, es porque LA GRACIA DEL AUTO-REINTENTO SALVÓ LA SOLICITUD! (ES)
-    // If it reaches here, THE SELF-HEALING GRIT SAVED THE API CALL! (EN)
-    console.log("Éxito tras batalla ardua:", data);
+  await retry.execute(() => riskyOperation());
 } catch (error) {
-    // Si pasaron 3 re-intentos brutales separados en el tiempo y NADA sirvió:
-    // If it forcefully breached the 3 cap bounds out entirely:
-    console.error("Servidor oficialmente abatido tras múltiples reintentos.");
+  console.error("All retries failed:", error);
 }
 ```
 
 ---
 
-## 🎓 La Arquitectura Interna de Bytekit / Bytekit's Architecture 
+## 🔗 See Also / Véase También
 
-**ES:** Al igual que el `CircuitBreaker`, **TÚ NO NECESITAS USAR ESTO A MANO AL HACER METODOS CRUD HTTP.** El módulo principal [ApiClient](ApiClient) posee integrado *RetryPolicy* por defecto en todas las llamadas `get`, `post` de tu app (se configura en su inicialización). Sin embargo, exportamos esta utilidad libremente por si tú necesitas "Auto-Curar" componentes que no son HTTP, ¡por ejemplo: re-intentos fallidos al intentar escribir en un disco duro lento (Node.js/Filesystem), o al intentar conectarte a bases de datos directamente (`connectDB()`)!
-
-**EN:** Just like `CircuitBreaker`, **YOU DO NOT NEED TO INSTANTIATE THIS OUTRIGHT WHEN TRIGGERING HTTP VERBS.** Bytekit's internal core [ApiClient](ApiClient) harnesses inherently *RetryPolicy* configurations. However, exposing this wrapper allows developers to auto-heal absolutely brutal, completely arbitrary actions, such as saving files against failing spinning disks (Node.js Disk Access), or explicitly stabilizing random backend Database TCP Socket connections (`connectDB()`).
+- [[CircuitBreaker]] — Prevent cascading failures / Prevenir fallos en cascada
+- [[ApiClient]] — HTTP client with built-in retry support / Cliente HTTP con reintentos integrados

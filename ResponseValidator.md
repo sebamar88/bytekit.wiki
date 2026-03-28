@@ -1,75 +1,199 @@
-# ResponseValidator
+# ✅ ResponseValidator
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`ResponseValidator` wraps validation adapter layers (specifically optimized for `Zod` or `Valibot`) shielding the frontend rendering logic against unexpectedly mutated backend payloads. Instead of allowing malformed JSON objects—silently modified by backend changes—to cascade fatal `undefined` runtime property errors randomly across the app, `ResponseValidator` kills the promise actively executing the boundary verification at the lowest edge, maintaining complete Type-Safe consistency.
-   
-**🇪🇸 Español:**
-`ResponseValidator` envuelve una capa o adaptador de validación estricta (específicamente optimizados nativamente para `Zod` o `Valibot`), blindando la lógica de tu FrontEnd ante datos de Backend corrompidos o silenciosamente alterados. En lugar de permitir que un objeto JSON malformado se cuele en tu sistema disparando errores aleatorios de "Variable No Definida (undefined)", `ResponseValidator` aniquila la promesa deteniendo los datos de llegar al frontend, activando un Error de Interfaz que te permite recuperar el control de forma Tipada (Type-Safe).
+> **EN:** A lightweight, zero-dependency response validator built into bytekit. Validates data against a declarative schema without requiring external libraries.
+>
+> **ES:** Un validador de respuestas ligero, sin dependencias externas, integrado en bytekit. Valida datos contra un esquema declarativo sin requerir librerías externas.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Los Trainees envían una interfaz genérica Typescript `<User>` asumiendo inocentemente que un Backend "Dijo la verdad" y que el objeto luce tal cual se acordó hace dos meses. Cuando los desarrolladores del Backend cambian un campo (`email` ahora se llama `contact_email`) SIN ABISAR, Typecript en el cliente (runtime) se cega, estallando la App en un React White Screen of Death letal.
-
-**EN:** Trainees throw generic Typescript `<User>` Interfaces blindly assuming an external backend truly respects the shapes strictly agreed 2 months ago. When Backend developers silently break an endpoint (`username` heavily changes into `login_handle`) ignoring SemVer bounds, Typescript goes completely blind upon live runtime executing fatally. Validating catches deviations accurately preventing catastrophic cascades natively.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. El Esquema Base (Schema) / Core Setup
-
-**ES:** Defines una Ley Universal irrompible apoyándote en **Zod**.  
-**EN:** You carve an unbreakable Schema Law fully backed by Zod structure models.
+## 📦 Import
 
 ```typescript
-import { z } from "zod";
-import { zodAdapter } from "bytekit"; // ES/EN: O en su lugar / Also valibotAdapter!
-
-// El Backend JURÓ devolver esto: (ES)
-// The external Backend SWORE this shape constraint: (EN)
-const ProductSchemaDefinition = z.object({
-    id: z.number(),
-    price: z.number(),         
-    name: z.string()
-});
+import { ResponseValidator, ValidationSchema, ValidationError } from "bytekit/response-validator";
+// or | o también:
+import { ResponseValidator } from "bytekit";
 ```
 
-### 2. Aterrizar el Adaptador / Sticking Adapter Hooks
+---
+
+## 📐 API Overview / Resumen de la API
+
+### Static Method / Método Estático
 
 ```typescript
-// En vez de inyectarlo en ApiClient, puedes forzar un Chequeo local:
-// If completely bypassing ApiClient (e.g WebSockets incoming data):
-import { ResponseValidator } from "bytekit";
+ResponseValidator.validate(
+  data: unknown,
+  schema: ValidationSchema,
+  path?: string  // default: "root"
+): ValidationError[]
+```
 
-// El "Backend" rompe su promesa misteriosamente, mandó el `precio` en Texto.
-// The raw REST API broke validation completely, sending Price bound generically nested in String.
-const evilBackendFakeResponse = { 
-    id: 15, 
-    price: "49.99", //<-- ERROR! Typescript esperaba Number! (Typescript expected native Number)
-    name: "MacBook Air" 
-};
+> **EN:** Returns an **array of errors**. An empty array means the data is valid.
+>
+> **ES:** Devuelve un **arreglo de errores**. Un arreglo vacío significa que los datos son válidos.
 
-try {
-    // Si la estructura no es idéntica matemáticamente: Falla inminentemente.
-    // Executing the native block verifying parameters explicitly.
-    const validated = ResponseValidator.validate(evilBackendFakeResponse, zodAdapter(ProductSchemaDefinition));
-    
-} catch (malformedException) {
-    // ESTALLA! Atrapaste al backend intentando tumbar tu app.
-    // CATCH ERRORS PREVENTING BOGUS DEVASTATING U.I. LEAKS.
-    console.error("El backend generó JSON malo! Abortar interfaz: ", malformedException);
+### ValidationError
+
+```typescript
+interface ValidationError {
+  path: string;    // e.g., "root.user.email"
+  message: string; // e.g., "Value is required"
+  value?: unknown; // The actual value that failed validation
 }
 ```
 
 ---
 
-## 🎓 La Maravilla en ApiClient / ApiClient Marvel
-**ES:** Por supuesto, nunca lo usarás crudo y suelto (A menos que te manden sockets), ya que el `ApiClient` acepta la función del Validador en su inicialización o parámetro (Opción `validateResponse`). Simplemente inyectas `zodAdapter(TuModeloZod)` en tu `api.get()` y tu App jamás sufrirá otro bug silencioso provocado por desarrolladores de Bases de Datos alterando formatos unilateralmente.  
+## 📋 ValidationSchema Properties / Propiedades del Esquema
 
-**EN:** You frankly almost never trigger this generically locally (unless manipulating raw non-REST pipelines natively). Since core `ApiClient` ingests perfectly schema Validator functions on options generic setup, manually firing `api.get()` implicitly hooks boundary verifications avoiding endless UI rendering bugs out of mutated schema shapes unilaterally provoked by reckless external engineers.
+| Property / Propiedad | Type / Tipo | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `type` | `"object" \| "array" \| "string" \| "number" \| "boolean"` | Expected data type | Tipo de dato esperado |
+| `required` | `boolean` | If `true`, value must not be `null` or `undefined` | Si es `true`, el valor no puede ser `null` ni `undefined` |
+| `properties` | `Record<string, ValidationSchema>` | Nested schemas for object properties | Esquemas anidados para propiedades de objeto |
+| `items` | `ValidationSchema` | Schema for each element in an array | Esquema para cada elemento de un arreglo |
+| `minLength` | `number` | Minimum string length | Longitud mínima de cadena |
+| `maxLength` | `number` | Maximum string length | Longitud máxima de cadena |
+| `minimum` | `number` | Minimum numeric value | Valor numérico mínimo |
+| `maximum` | `number` | Maximum numeric value | Valor numérico máximo |
+| `pattern` | `RegExp \| string` | Regex pattern the string must match | Patrón regex que la cadena debe cumplir |
+| `enum` | `unknown[]` | Allowed values (whitelist) | Valores permitidos (lista blanca) |
+| `custom` | `(value: unknown) => boolean \| string` | Custom validation function. Return `true` for valid, or a string error message. | Función de validación personalizada. Retorna `true` si es válido, o un mensaje de error. |
+
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Object Validation / Validación Básica de Objetos
+
+```typescript
+import { ResponseValidator } from "bytekit/response-validator";
+
+const schema = {
+  type: "object" as const,
+  properties: {
+    name: { type: "string" as const, required: true, minLength: 1 },
+    age: { type: "number" as const, minimum: 0, maximum: 150 },
+    email: { type: "string" as const, pattern: /^[^@]+@[^@]+\.[^@]+$/ },
+  },
+};
+
+const errors = ResponseValidator.validate(
+  { name: "", age: -5, email: "invalid" },
+  schema
+);
+
+console.log(errors);
+// [
+//   { path: "root.name", message: "String length must be at least 1", value: "" },
+//   { path: "root.age", message: "Number must be at least 0", value: -5 },
+//   { path: "root.email", message: "String does not match pattern ...", value: "invalid" }
+// ]
+```
+
+### Array Validation / Validación de Arreglos
+
+```typescript
+const schema = {
+  type: "array" as const,
+  items: {
+    type: "object" as const,
+    properties: {
+      id: { type: "number" as const, required: true },
+      name: { type: "string" as const, required: true },
+    },
+  },
+};
+
+const errors = ResponseValidator.validate(
+  [{ id: 1, name: "Alice" }, { id: null, name: "" }],
+  schema
+);
+// errors for root[1].id → "Value is required"
+```
+
+### Required Fields / Campos Obligatorios
+
+```typescript
+const schema = {
+  type: "object" as const,
+  properties: {
+    token: { type: "string" as const, required: true },
+  },
+};
+
+const errors = ResponseValidator.validate({ token: undefined }, schema);
+// [{ path: "root.token", message: "Value is required", value: undefined }]
+```
+
+### Enum Validation / Validación con Enum
+
+```typescript
+const schema = {
+  type: "string" as const,
+  enum: ["active", "inactive", "suspended"],
+};
+
+const errors = ResponseValidator.validate("deleted", schema);
+// [{ path: "root", message: "Value must be one of: active, inactive, suspended", value: "deleted" }]
+```
+
+### Custom Validation / Validación Personalizada
+
+```typescript
+const schema = {
+  type: "string" as const,
+  custom: (value: unknown) => {
+    if (typeof value === "string" && value.startsWith("sk_")) return true;
+    return "API key must start with 'sk_'";
+  },
+};
+
+const errors = ResponseValidator.validate("pk_123", schema);
+// [{ path: "root", message: "API key must start with 'sk_'", value: "pk_123" }]
+```
+
+### With ApiClient / Con ApiClient
+
+```typescript
+import { ApiClient } from "bytekit/api-client";
+
+const client = new ApiClient({ baseUrl: "https://api.example.com" });
+
+const user = await client.get("/users/1", {
+  validateResponse: {
+    type: "object",
+    properties: {
+      id: { type: "number", required: true },
+      name: { type: "string", required: true, minLength: 1 },
+      role: { type: "string", enum: ["admin", "user", "guest"] },
+    },
+  },
+});
+```
+
+### Pattern with String / Patrón con String
+
+```typescript
+// EN: You can use either a RegExp object or a string pattern
+// ES: Puedes usar un objeto RegExp o un patrón string
+const schema = {
+  type: "string" as const,
+  pattern: "^[A-Z]{2}\\d{4}$", // e.g., "AB1234"
+};
+```
+
+---
+
+## ⚠️ Important Notes / Notas Importantes
+
+> **EN:** ResponseValidator is a **lightweight built-in** option for simple validation needs. For production applications with complex schemas, we recommend using [[SchemaAdapter]] with **Zod** or **Valibot** for better error messages, type inference, and composability.
+>
+> **ES:** ResponseValidator es una opción **ligera e integrada** para necesidades de validación simples. Para aplicaciones en producción con esquemas complejos, recomendamos usar [[SchemaAdapter]] con **Zod** o **Valibot** para mejores mensajes de error, inferencia de tipos y composabilidad.
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[SchemaAdapter]] — Plug Zod/Valibot for production validation / Conecta Zod/Valibot para validación en producción
+- [[ApiClient]] — HTTP client that accepts both ValidationSchema and SchemaAdapter / Cliente HTTP que acepta tanto ValidationSchema como SchemaAdapter

@@ -1,79 +1,194 @@
-# RateLimiter
+# 🚦 RateLimiter
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`RateLimiter` is a traffic control mechanism meant to restrict the number of actions a user or an operation can perform within a specific timeframe securely on the client-side. This keeps you from unintentionally spamming your own or external APIs (e.g., stopping users from clicking a "Submit" button 50 times in one second).
-   
-**🇪🇸 Español:**
-`RateLimiter` es un mecanismo de control de tráfico destinado a restringir el número de acciones (como solicitudes a una API) que pueden ejecutarse en un marco de tiempo determinado. Ideal para evitar que tu frontend envíe spam por error a un backend (ej: un usuario que hace clic 50 veces en "Comprar" en un milisegundo).
+> **EN:** URL-based rate limiting with two implementations: **Token Bucket** (burst-friendly) and **Sliding Window** (precise). Prevents overwhelming APIs by tracking requests per URL hostname.
+>
+> **ES:** Limitación de tasa basada en URL con dos implementaciones: **Token Bucket** (permite ráfagas) y **Sliding Window** (preciso). Previene sobrecargar APIs rastreando solicitudes por hostname de URL.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Especialmente útil en interfaces reactivas donde botones, búsquedas o _scroll events_ provocan carga pesada. Evitarás ser bloqueado por servicios externos con errores HTTP 429 (Too Many Requests).
-
-**EN:** Extremely useful in reactive interfaces where buttons, search inputs, or scroll events trigger heavy load. You'll avoid being throttled by external services with HTTP 429 (Too Many Requests) errors.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización Básica / Basic Initialization
-**ES:** Definimos un límite, por ejemplo: _Máximo 3 llamadas cada 10 segundos._  
-**EN:** Define a limit, for instance: _Maximum 3 calls every 10 seconds._
+## 📦 Import
 
 ```typescript
-import { RateLimiter } from "bytekit";
-
-// ES: 3 tokens (permitidos), ventana de 10000ms (10s)
-// EN: 3 tokens allowed per 10000ms (10s) window
-const buttonLimiter = new RateLimiter({
-    maxRequests: 3, 
-    windowMs: 10000 
-});
+import { RateLimiter, SlidingWindowRateLimiter } from "bytekit/rate-limiter";
+// or | o también:
+import { RateLimiter, SlidingWindowRateLimiter } from "bytekit";
 ```
 
-### 2. Uso en Acción / Usage in Action
+---
 
-**ES:** Antes de ejecutar la acción pesada o llamar a la API, usamos `acquire()` para comprobar si hay "cupo" disponible.  
-**EN:** Check if there are available tokens to execute using `acquire()` before hitting a heavy API.
+## ⚙️ Constructor
 
 ```typescript
-async function handlePaymentClick() {
-    // 1. Verificamos cupo (ES) / Check quota (EN)
-    if (!buttonLimiter.acquire()) {
-        alert("Demasiados intentos. Espera unos segundos y vuelve a intentar.");
-        // "Too many attempts, wait a moment."
-        return; 
-    }
+const limiter = new RateLimiter(config?: RateLimiterConfig);
+const limiter = new SlidingWindowRateLimiter(config?: RateLimiterConfig);
+```
 
-    // 2. Ejecutar acción segura / Execute safely
-    try {
-        await api.post("/checkout", payData);
-    } catch (err) {
-        console.error("Payment failed", err);
-    }
+### RateLimiterConfig
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `maxRequests` | `number` | `100` | Max requests allowed in the window | Máximo de solicitudes permitidas en la ventana |
+| `windowMs` | `number` | `60000` | Time window in milliseconds (1 min) | Ventana de tiempo en milisegundos (1 min) |
+| `keyGenerator` | `(url: string) => string` | `url => new URL(url).hostname` | Function to derive the rate-limit key from a URL | Función para derivar la clave de rate-limit de una URL |
+
+---
+
+## 📋 Methods / Métodos
+
+> **EN:** Both `RateLimiter` and `SlidingWindowRateLimiter` share the same methods.
+>
+> **ES:** Tanto `RateLimiter` como `SlidingWindowRateLimiter` comparten los mismos métodos.
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `isAllowed` | `isAllowed(url: string): boolean` | Checks if a request to this URL is allowed | Verifica si una solicitud a esta URL está permitida |
+| `getStats` | `getStats(url: string): RateLimiterStats` | Returns stats for a URL | Devuelve estadísticas para una URL |
+| `reset` | `reset(url: string): void` | Resets the limit for a specific URL | Reinicia el límite para una URL específica |
+| `resetAll` | `resetAll(): void` | Resets all rate limits | Reinicia todos los límites |
+| `waitForAllowance` | `waitForAllowance(url: string): Promise<void>` | Waits (blocks) until a request is allowed | Espera (bloquea) hasta que una solicitud sea permitida |
+
+### RateLimiterStats
+
+```typescript
+interface RateLimiterStats {
+  remaining: number;   // Requests remaining in the window / Solicitudes restantes en la ventana
+  limit: number;       // Max requests per window / Máximo de solicitudes por ventana
+  resetAt: number;     // Timestamp when the window resets / Timestamp de reinicio de ventana
+  retryAfter?: number; // Seconds to wait if limit exceeded / Segundos de espera si se excedió el límite
 }
 ```
 
-### 3. Verificar sin Consumir / Checking without consuming
-**ES:** Si solo quieres saber si el usuario puede hacer la acción (para deshabilitar el botón visualmente), usa `canProceed()`. No consumirá un "token".  
-**EN:** Use `canProceed()` to check limit status without burning a token, perfect for disabling buttons in React/Vue.
+---
+
+## 🧠 How They Differ / Cómo se Diferencian
+
+### Token Bucket (`RateLimiter`)
+
+> **EN:** Starts with a full "bucket" of tokens. Each request consumes one token. Tokens refill gradually over time. This allows **bursts** — you can use all tokens at once, then wait for refills.
+>
+> **ES:** Comienza con un "cubo" lleno de tokens. Cada solicitud consume un token. Los tokens se rellenan gradualmente con el tiempo. Esto permite **ráfagas** — puedes usar todos los tokens de una vez, luego esperar recargas.
+
+```
+[████████████] 100 tokens  →  burst 20 requests  →  [████████░░░░] 80 remaining
+                                                         ↓ time passes
+                                                    [██████████░░] 90 remaining (refilled)
+```
+
+### Sliding Window (`SlidingWindowRateLimiter`)
+
+> **EN:** Tracks exact timestamps of each request. Counts only requests within the last `windowMs` milliseconds. More **precise** but uses more memory because it stores every timestamp.
+>
+> **ES:** Rastrea las marcas de tiempo exactas de cada solicitud. Cuenta solo solicitudes dentro de los últimos `windowMs` milisegundos. Más **preciso** pero usa más memoria porque almacena cada timestamp.
+
+```
+|--- windowMs (60s) ---|
+[req][req][req]........[req]  →  count = 4  (within window)
+  ↑ old requests expire as time passes / las solicitudes antiguas expiran con el tiempo
+```
+
+### When to Use Each / Cuándo Usar Cada Uno
+
+| Scenario / Escenario | Recommended / Recomendado |
+|---|---|
+| General-purpose API limiting | `RateLimiter` (Token Bucket) |
+| APIs with strict per-second limits | `SlidingWindowRateLimiter` |
+| Allow occasional bursts | `RateLimiter` (Token Bucket) |
+| Need precise counting | `SlidingWindowRateLimiter` |
+
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Token Bucket / Token Bucket Básico
 
 ```typescript
-// Render reactivo del botón / Reactive button render
-const isButtonDisabled = !buttonLimiter.canProceed();
+import { RateLimiter } from "bytekit/rate-limiter";
 
-console.log(isButtonDisabled ? "Disabled!" : "Clickable!");
+const limiter = new RateLimiter({
+  maxRequests: 10,
+  windowMs: 60_000, // 10 requests per minute per hostname
+});
+
+const url = "https://api.example.com/users";
+
+if (limiter.isAllowed(url)) {
+  const res = await fetch(url);
+  // ...
+} else {
+  const stats = limiter.getStats(url);
+  console.log(`Rate limited. Retry in ${stats.retryAfter}s`);
+}
+```
+
+### Sliding Window / Ventana Deslizante
+
+```typescript
+import { SlidingWindowRateLimiter } from "bytekit/rate-limiter";
+
+const limiter = new SlidingWindowRateLimiter({
+  maxRequests: 5,
+  windowMs: 10_000, // 5 requests per 10 seconds
+});
+
+for (let i = 0; i < 8; i++) {
+  const allowed = limiter.isAllowed("https://api.example.com/data");
+  console.log(`Request ${i + 1}: ${allowed ? "✅ Allowed" : "❌ Blocked"}`);
+}
+// ✅ ✅ ✅ ✅ ✅ ❌ ❌ ❌
+```
+
+### Wait for Allowance / Esperar Permiso
+
+```typescript
+const limiter = new RateLimiter({ maxRequests: 2, windowMs: 5000 });
+
+async function safeFetch(url: string) {
+  // EN: Blocks until the rate limiter allows the request
+  // ES: Bloquea hasta que el rate limiter permita la solicitud
+  await limiter.waitForAllowance(url);
+  return fetch(url);
+}
+```
+
+### Custom Key Generator / Generador de Claves Personalizado
+
+```typescript
+// EN: Rate limit per full path, not just hostname
+// ES: Limitar tasa por ruta completa, no solo hostname
+const limiter = new RateLimiter({
+  maxRequests: 30,
+  windowMs: 60_000,
+  keyGenerator: (url) => {
+    const u = new URL(url);
+    return `${u.hostname}${u.pathname}`;
+  },
+});
+```
+
+### Checking Stats / Verificar Estadísticas
+
+```typescript
+const stats = limiter.getStats("https://api.example.com/users");
+
+console.log(`Remaining: ${stats.remaining}/${stats.limit}`);
+console.log(`Resets at: ${new Date(stats.resetAt).toISOString()}`);
+if (stats.retryAfter) {
+  console.log(`Retry after: ${stats.retryAfter}s`);
+}
 ```
 
 ---
 
-## 🎓 Best Practice / Mejor Práctica
+## ⚠️ Important Notes / Notas Importantes
 
-**ES:** Úsalo junto con el cliente HTTP (`ApiClient`) para moderar las llamadas globales hacia servicios facturados o lentos (Como llamadas a LLMs o pasarelas de pago).  
-**EN:** Attach it next to your `ApiClient` to protect against rate limits from costly third-party providers (like LLM generations or Payment Gateways).
+> **EN:** Both rate limiters are **URL-based** — they group requests by the key derived from the URL (hostname by default). They do **not** limit by action type (GET vs POST). If you need per-action limits, use a custom `keyGenerator` that includes the HTTP method.
+>
+> **ES:** Ambos rate limiters son **basados en URL** — agrupan solicitudes por la clave derivada de la URL (hostname por defecto). **No** limitan por tipo de acción (GET vs POST). Si necesitas límites por acción, usa un `keyGenerator` personalizado que incluya el método HTTP.
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[RequestDeduplicator]] — Deduplicate concurrent identical requests / Deduplicar solicitudes idénticas concurrentes
+- [[RequestCache]] — Cache responses to reduce total requests / Cachear respuestas para reducir solicitudes totales
+- [[ApiClient]] — HTTP client for building resilient request pipelines / Cliente HTTP para construir pipelines de solicitudes resilientes

@@ -1,167 +1,289 @@
-# ApiClient
+# 🌐 ApiClient
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`ApiClient` is the heart of **Bytekit**. It is a brutally robust HTTP client wrapper built natively on top of the `fetch` API. While raw `fetch` forces you to write the same boilerplate constantly (JSON parsing, response ok validations, header injections, retrying logic), `ApiClient` does it all **automatically** and implicitly, treating network errors, schemas, timeouts and deduplications as first class citizens.
-   
-**🇪🇸 Español:**
-`ApiClient` es el corazón de **Bytekit**. Es un cliente HTTP robusto construido sobre la API nativa `fetch`. Mientras que `fetch` te obliga a escribir el mismo código repetitivo en cada llamada (parsear JSON, chequear status OK, inyectar headers, lógica de reintentos), `ApiClient` hace todo eso por ti **automáticamente**, tratando a la red asíncrona como un ciudadano de primera clase.
+**🇺🇸 English:** The core HTTP client of Bytekit. Typed, resilient, and isomorphic — works in Node.js 18+ and modern browsers.
+**🇪🇸 Español:** El cliente HTTP central de Bytekit. Tipado, resiliente e isomórfico — funciona en Node.js 18+ y navegadores modernos.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It over Axios or Fetch?
+## ¿Por qué ApiClient? / Why ApiClient?
 
-**ES:** Imagina escribir código como un Arquitecto de Software sin programar tú mismo los detalles aburridos:
-- **Resiliencia Automática**: Si un servidor externo tarda en responder o hay pérdida de paquetes, reintenta automáticamente la llamada.
-- **Validación Zod / Valibot**: Obliga a que la respuesta del backend coincida con la interfaz esperada en tu App.
-- **Localización Automática**: Excepciones traducidas ("Recurso no encontrado") automáticamente a ES/EN.
-- **Tipado Fuerte**: Completa seguridad en TypeScript para cada interacción.
+**ES:** `fetch` nativo es poderoso pero crudo. Para cada petición necesitas: timeout, reintentos, circuit breaker, interceptores, manejo de errores localizados, serialización, query params… ApiClient hace todo eso con una sola configuración.
 
-**EN:** Imagine writing code like a Software Architect without having to program the annoying bits yourself:
-- **Automatic Resilience**: If an external server hangs or drops packets, it automatically heals by gracefully retrying calls.
-- **Zod / Valibot Validation**: Force incoming backend structures to match your expected pristine frontend state types.
-- **Auto Localization**: Translates exceptions ("Not Found", "Unauthorized") depending on user's active locale.
-- **Strongly Typed**: Total TypeScript safety across every single REST interaction.
+**EN:** Native `fetch` is powerful but raw. For every request you need: timeout, retries, circuit breaker, interceptors, localized error messages, serialization, query params… ApiClient handles all of that with a single config.
 
 ---
 
-## 🚀 1. Configuración Básica / Basic Configuration
-
-**ES:** Crea una única instancia de tu cliente en un archivo (ej. `api.ts`) y expórtalo unificadamente.  
-**EN:** Create a single instance wrapper of your client in a file (`api.ts`) and export it unified across your app.
+## Importación / Import
 
 ```typescript
-import { createApiClient } from "bytekit";
+import { ApiClient, createApiClient, ApiError } from "bytekit/api-client";
+// or from the barrel
+import { ApiClient } from "bytekit";
+```
 
-// Global Instance / Instancia global
-export const api = createApiClient({ 
-    baseUrl: "https://api.tuproyecto.com/v1", // Any path starts here / URL Base
-    timeoutMs: 15000,                         // Abort if taking over 15s / Tiempo max
-    locale: "es",                             // Error Language / Idioma
-    defaultHeaders: {
-        "Content-Type": "application/json",
-        "Accept": "application/json"
+---
+
+## Configuración / Configuration
+
+```typescript
+const api = new ApiClient({
+    baseUrl: "https://api.example.com/v1",  // Required (or baseURL)
+    baseURL: "https://...",                  // Alias for baseUrl
+    defaultHeaders: { "X-App-Version": "2.0" },
+    fetchImpl: customFetch,           // Custom fetch implementation
+    locale: "es",                     // "es" | "en" — default error language
+    timeoutMs: 15000,                 // Timeout per request in ms
+    logHeaders: false,                // Log headers in debug output
+    redactHeaderKeys: ["authorization", "cookie", "x-api-key"],
+    logger: myLogger,                 // Logger instance
+    retryPolicy: {                    // See RetryPolicy wiki
+        maxAttempts: 3,
+        initialDelayMs: 100,
+        maxDelayMs: 10000,
+        backoffMultiplier: 2,
+        shouldRetry: (error, attempt) => true
+    },
+    circuitBreaker: {                 // See CircuitBreaker wiki
+        failureThreshold: 5,
+        successThreshold: 2,
+        timeoutMs: 60000
+    },
+    interceptors: {
+        request: async (url, init) => [url, init],
+        response: async (response) => response
+    },
+    disableInterceptors: false,
+    errorMessages: {
+        es: { 404: "No encontrado" },
+        en: { 404: "Not found" }
     }
 });
 ```
 
----
+### ApiClientConfig — Referencia completa / Full reference
 
-## 🚀 2. Uso Esencial / Core Usage Examples
-
-### Leer Datos / Fetching (GET)
-
-```typescript
-import { api } from "./api";
-
-// ES: Interfaz estricta de lo que pediremos / EN: Strict response contract
-interface Product { id: number; name: string; }
-
-async function loadProducts() {
-    try {
-        // ES: La respuesta ya es parseada automáticamente.
-        // EN: Response is implicitly JSON parsed by default.
-        const productos = await api.get<Product[]>("/products");
-        console.log("Success!", productos);
-    } catch (error) {
-        console.error("Failed:", error.message);
-    }
-}
-```
-
-### Escribir y Actualizar (POST / PUT / PATCH)
-
-**ES:** Una API increíblemente intuitiva. Pasa el objeto JSON que quieres enviar *directamente* como el segundo argumento.  
-**EN:** An incredibly intuitive API. Just pass your JSON payload *directly* into the second argument.
-
-```typescript
-async function createUser(payload: { name: string }) {
-    try {
-        // ✅ FORMA INTUITIVA (ES) / INTUITIVE SIGNATURE (EN):
-        const newUser = await api.post<{ id: string }>("/users", payload);
-        
-        console.log(`Usuario creado (ES) / Created User (EN) : ${newUser.id}`);
-        return newUser;
-    } catch (error) {
-        console.error("Creation failed:", error);
-    }
-}
-```
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `baseUrl` | `string \| URL` | — | **Required** (or `baseURL`). Base URL for all requests. |
+| `baseURL` | `string \| URL` | — | Alias for `baseUrl`. |
+| `defaultHeaders` | `HeadersInit` | `{}` | Headers included in every request. |
+| `fetchImpl` | `typeof fetch` | `globalThis.fetch` | Custom fetch implementation. |
+| `locale` | `"en" \| "es"` | `"es"` | Default language for error messages. |
+| `timeoutMs` | `number` | `15000` | Timeout per request (ms). |
+| `interceptors` | `ApiClientInterceptors` | — | Request/response interceptors. |
+| `disableInterceptors` | `boolean` | `false` | Disable all interceptors globally. |
+| `logHeaders` | `boolean` | `false` | Include headers in debug logs. |
+| `redactHeaderKeys` | `string[]` | `["authorization", "cookie", ...]` | Header keys to redact in logs. |
+| `logger` | `Logger` | — | Logger instance. |
+| `retryPolicy` | `RetryConfig` | `{ maxAttempts: 3 }` | Retry configuration. |
+| `circuitBreaker` | `CircuitBreakerConfig` | `{ failureThreshold: 5 }` | Circuit breaker configuration. |
+| `errorMessages` | `Partial<Record<Locale, ...>>` | `{}` | Custom error messages by status code. |
 
 ---
 
-## 🧠 3. Uso Senior / Advanced Mastery Use Cases
+## Métodos HTTP / HTTP Methods
 
-### A. Interceptores Diarios / Daily Interceptors
-**ES:** Agrega inyecciones de Tokens JWT automáticamente *antes* de que cada solicitud salga a internet.  
-**EN:** Add dynamic JWT token injections automatically *right before* a request hits the network layer.
+### GET
 
 ```typescript
-const secureApi = createApiClient({
-  baseUrl: "https://api.example.com",
-  interceptors: {
-    request: (url, options) => {
-      const token = localStorage.getItem("jwt_token");
-      
-      // Creamos headers sanos (ES) / We clone pristine headers (EN)
-      const headers = new Headers(options.headers);
-      if (token) headers.set("Authorization", `Bearer ${token}`);
+const user = await api.get<User>("/users/1");
 
-      return [url, ...options, headers];
-    }
-  }
+// With query params
+const users = await api.get<User[]>("/users", {
+    searchParams: { role: "admin", active: true }
 });
 ```
 
-### B. Validación Extrema Zod / Hardcore Validation
-**ES:** Si el backend rompe una propiedad (cambiando `name` por `titulo` silenciosamente), el Frontend va a estallar llenándose de variables `undefined` en pantalla. Obliga a validarlo primero con `validateResponse`.  
-**EN:** If the backend breaks a property silently, your React/Vue app will crash filled with `undefined` reads. Force strict validation check through `validateResponse` so the error stays contained inside an exception.
+### POST
 
 ```typescript
+// Simple: body as second argument
+const created = await api.post<User>("/users", { name: "Ana", role: "admin" });
+
+// Advanced: with full options
+const created = await api.post<User>("/users", {
+    body: { name: "Ana" },
+    headers: { "X-Idempotency-Key": "abc-123" },
+    timeoutMs: 5000
+});
+```
+
+### PUT
+
+```typescript
+const updated = await api.put<User>("/users/1", { name: "Ana Updated" });
+```
+
+### PATCH
+
+```typescript
+const patched = await api.patch<User>("/users/1", { role: "superadmin" });
+```
+
+### DELETE
+
+```typescript
+await api.delete<void>("/users/1");
+```
+
+> **💡 Tip / Consejo:** POST, PUT y PATCH aceptan un body plano O un objeto `RequestOptions` como segundo argumento. ApiClient auto-detecta cuál estás pasando.
+
+---
+
+## getList — Paginación, filtros y orden / Pagination, filters & sorting
+
+**ES:** `getList` convierte automáticamente parámetros de paginación, filtros y orden en query string params.
+
+**EN:** `getList` automatically converts pagination, filter, and sort params into query string params.
+
+```typescript
+interface ProductFilters {
+    category?: string;
+    minPrice?: number;
+}
+
+const result = await api.getList<Product, ProductFilters>("/products", {
+    pagination: { page: 1, limit: 20 },
+    sort: { field: "price", order: "desc" },
+    filters: { category: "electronics", minPrice: 100 }
+});
+
+// result.data          → Product[]
+// result.pagination    → { page, limit, total, totalPages, hasNextPage, hasPreviousPage }
+```
+
+### PaginatedResponse\<T\>
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `data` | `T[]` | Array of items for the current page. |
+| `pagination.page` | `number` | Current page number. |
+| `pagination.limit` | `number` | Items per page. |
+| `pagination.total` | `number` | Total items across all pages. |
+| `pagination.totalPages` | `number` | Total number of pages. |
+| `pagination.hasNextPage` | `boolean` | Whether there's a next page. |
+| `pagination.hasPreviousPage` | `boolean` | Whether there's a previous page. |
+
+---
+
+## RequestOptions — Opciones por petición / Per-request options
+
+```typescript
+await api.get<Data>("/endpoint", {
+    searchParams: { q: "bytekit" },
+    headers: { "Accept-Language": "en" },
+    timeoutMs: 5000,
+    errorLocale: "en",
+    validateResponse: zodAdapter(MySchema),
+    skipRetry: true,
+    skipInterceptors: true,
+    logHeaders: true
+});
+```
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `searchParams` | `Record<string, QueryParam>` | Query string parameters. |
+| `headers` | `HeadersInit` | Override/add headers for this request. |
+| `timeoutMs` | `number` | Override timeout. |
+| `errorLocale` | `"en" \| "es"` | Override error language. |
+| `validateResponse` | `ValidationSchema \| SchemaAdapter<T>` | Validate response body. |
+| `skipRetry` | `boolean` | Skip retry policy. |
+| `skipInterceptors` | `boolean` | Skip interceptors. |
+| `logHeaders` | `boolean` | Log headers. |
+| `body` | `object \| FormData \| string \| Blob \| ArrayBuffer` | Request body. |
+
+---
+
+## Validación de respuestas / Response Validation
+
+```typescript
+import { zodAdapter } from "bytekit/schema-adapter";
 import { z } from "zod";
-import { zodAdapter } from "bytekit"; // o valibotAdapter / or valibotAdapter
 
 const UserSchema = z.object({ id: z.number(), name: z.string() });
 
-async function loadSafeUser(id: number) {
-    // Si no coincide con Zod, lanzará Error antes de devolvértelo
-    // If it doesn't match Zod, it throws Exception before bleeding into your state
-    const user = await api.get(`/users/${id}`, {
-        validateResponse: zodAdapter(UserSchema)
-    });
-    
-    // Totalmente seguro usar / Totally safe to consume
-    return user.name; 
-}
+// Response is validated AND typed as { id: number; name: string }
+const user = await api.get("/users/1", {
+    validateResponse: zodAdapter(UserSchema)
+});
 ```
 
-### C. Reintentos y Resiliencia (Retries)
-**ES:** ¿Alguien caminando perdiendo cobertura celular 3G en pleno proceso de compra?  
-**EN:** Someone walking and losing 3G cellular data mid cross-transaction?
+See **[SchemaAdapter](SchemaAdapter)** for Zod, Valibot, and custom adapters.
+
+---
+
+## Interceptores / Interceptors
+
+**ES:** Los interceptores modifican peticiones y respuestas globalmente. Útil para autenticación, refresh tokens, logging.
+
+**EN:** Interceptors modify requests and responses globally. Useful for auth, token refresh, logging.
 
 ```typescript
-const resilientApi = createApiClient({
-    baseUrl: "https://api.store.com",
-    retryPolicy: {
-        maxAttempts: 3,         // Try 3 times / Reintenta 3 veces
-        backoff: "exponential"  // 1s, 2s, 4s... delays between attempts
+const api = new ApiClient({
+    baseUrl: "https://api.example.com",
+    interceptors: {
+        request: async (url, init) => {
+            const token = await getAccessToken();
+            const headers = { ...init.headers, Authorization: `Bearer ${token}` };
+            return [url, { ...init, headers }];
+        },
+        response: async (response) => {
+            if (response.status === 401) await refreshAccessToken();
+            return response;
+        }
     }
 });
-
-// En peticiones puntuales sensibles a cobro doble, desactiva el reintento.
-// For extremely billing-sensitive actions, you can override retrying per-request.
-await resilientApi.post("/checkout-card", data, { skipRetry: true });
 ```
 
 ---
 
-## 🛠️ Parámetros Frecuentes / Frequent Options (`RequestOptions`)
+## Manejo de errores / Error Handling
 
-Al hacer peticiones, el segundo (o tercer) parámetro es el objeto de control o *Options*:
-- **`searchParams`**: Objeto literal (`{ status: "active" }` añade `?status=active`).
-- **`headers`**: Encabezados personalizados.
-- **`timeoutMs`**: Aborta en caso extremo sólo para esa llamada.
-- **`skipRetry`**: Anular los intentos automáticos de la instancia.
+```typescript
+import { ApiError } from "bytekit/api-client";
+
+try {
+    await api.get("/protected");
+} catch (error) {
+    if (error instanceof ApiError) {
+        error.status;      // 401
+        error.statusText;  // "Unauthorized"
+        error.message;     // "Necesitas iniciar sesión para continuar."
+        error.body;        // Parsed response body
+        error.isTimeout;   // false
+        error.details;     // { status, statusText, message, body, isTimeout }
+    }
+}
+```
+
+### Mensajes de error por defecto / Default error messages
+
+| Status | Español | English |
+| --- | --- | --- |
+| 400 | La solicitud es inválida. Verifica los datos enviados. | Invalid request. Please check your data. |
+| 401 | Necesitas iniciar sesión para continuar. | You must be signed in to continue. |
+| 403 | No tienes permisos para realizar esta acción. | You don't have permission for this action. |
+| 404 | El recurso solicitado no fue encontrado. | Resource not found. |
+| 408 | La solicitud tardó demasiado en responder. | Request timeout. |
+| 429 | Demasiadas solicitudes. Intenta nuevamente más tarde. | Too many requests. Try again later. |
+| 500 | Ocurrió un error interno en el servidor. | Internal server error. |
+
+---
+
+## Factory
+
+```typescript
+import { createApiClient } from "bytekit/api-client";
+const api = createApiClient({ baseUrl: "https://api.example.com" });
+```
+
+---
+
+## Véase También / See Also
+
+- **[RetryPolicy](RetryPolicy)** — Retry configuration.
+- **[CircuitBreaker](CircuitBreaker)** — Circuit breaker protection.
+- **[SchemaAdapter](SchemaAdapter)** — Zod / Valibot validation adapters.
+- **[ResponseValidator](ResponseValidator)** — Built-in schema validation.
+- **[Logger](Logger)** — Structured logging integration.

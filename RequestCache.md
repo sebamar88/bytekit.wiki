@@ -1,82 +1,186 @@
-# RequestCache
+# 📦 RequestCache
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`RequestCache` prevents redundant outgoing API calls by keeping track of the identical responses you’ve successfully completed. If exactly the same parameters hit exactly the same endpoint within an active "time-to-live" (TTL) window, `RequestCache` instantly returns the cached data rather than launching another real HTTP request.
-   
-**🇪🇸 Español:**
-`RequestCache` evita peticiones salientes redundantes a la API al mantener un registro de las respuestas idénticas completadas con éxito. Si envías los mismos parámetros al mismo endpoint dentro de una ventana de tiempo (TTL) activa, `RequestCache` devuelve al instante los datos locales (en memoria caché) en vez de lanzar otra petición HTTP real.
+> **EN:** HTTP-aware cache with TTL and **stale-while-revalidate** support. Keeps serving stale data while fresh data is being fetched in the background.
+>
+> **ES:** Caché orientado a HTTP con TTL y soporte de **stale-while-revalidate**. Sigue sirviendo datos desactualizados mientras se obtienen datos frescos en segundo plano.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Ideal para acelerar catálogos que no cambian en segundos o minutos (ej: lista de países en un formulario, monedas, o configuración del usuario), ahorrando cuota, datos móviles del cliente, y mejorando masivamente el rendimiento visual (cero tiempos de carga).
-
-**EN:** Ideal for accelerating static content fetches like country lists in forms, currencies, or user configurations, saving quote caps, client mobile data, and massively improving visual performance (zero load times).
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización de la Caché / Cache Initialization
-**ES:** Crea y configura cuánto tiempo debe "vivir" en caché una respuesta después de su primera llamada (TTL).  
-**EN:** Create it and set how long a response should "live" in the cache after the first call (TTL).
+## 📦 Import
 
 ```typescript
+import { RequestCache } from "bytekit/request-cache";
+// or | o también:
 import { RequestCache } from "bytekit";
-
-// Instancia global: 60,000 milisegundos = 1 minuto / Instance: 60 seconds
-const productCache = new RequestCache({ 
-    ttlMs: 60000 
-});
 ```
 
-### 2. Uso con Promesas asíncronas / Usage with Promises
+---
 
-**ES:** Utilizamos el método `getOrFetch()` para envolver la función que hace la verdadera solicitud HTTP.  
-**EN:** We use `getOrFetch()` to wrap the actual function executing the real HTTP call.
+## ⚙️ Constructor
 
 ```typescript
-async function cargarCatalogo() {
-    // Definimos una "llave" única para identificar ESTA solicitud exacta (ES)
-    // We define a unique "key" to identify THIS exact request (EN)
-    const uniqueKey = "CATALOG_GET_ALL";
+const cache = new RequestCache(config?: CacheConfig);
+```
 
-    try {
-        const productos = await productCache.getOrFetch(uniqueKey, async () => {
-            // Esta función "cara" SOLO se ejecutará si la caché no tiene 
-            // la respuesta activa aún.
-            // This "expensive" function will ONLY run if cache misses.
-            console.log("Cargando desde el Servidor (Red)...");
-            return await api.get("/catalog");
-        });
+### CacheConfig
 
-        console.log("Catálogo obtenido: ", productos);
-    } catch (err) {
-        console.error("Algo falló", err);
-    }
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `ttl` | `number` | `300000` (5 min) | Time-to-live in milliseconds | Tiempo de vida en milisegundos |
+| `staleWhileRevalidate` | `number` | `60000` (1 min) | Extra window to serve stale data | Ventana extra para servir datos obsoletos |
+| `keyGenerator` | `(url: string, options?: Record<string, unknown>) => string` | *(url + sorted options)* | Custom cache key generator | Generador de clave de caché personalizado |
+
+---
+
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `get` | `get<T>(url: string, opts?): T \| null` | Gets cached data (returns stale if within revalidate window) | Obtiene datos en caché (devuelve obsoletos si está en ventana de revalidación) |
+| `set` | `set<T>(url: string, data: T, ttl?: number, opts?): void` | Stores response data | Almacena datos de respuesta |
+| `isStale` | `isStale(url: string, opts?): boolean` | Checks if entry is expired but still within stale window | Verifica si la entrada expiró pero aún está en la ventana de obsolescencia |
+| `invalidate` | `invalidate(url: string, opts?): void` | Removes a specific cache entry | Elimina una entrada de caché específica |
+| `invalidatePattern` | `invalidatePattern(pattern: string): void` | Invalidates all entries matching a glob pattern | Invalida todas las entradas que coincidan con un patrón glob |
+| `clear` | `clear(): void` | Clears all cache entries and resets stats | Limpia todas las entradas y reinicia estadísticas |
+| `getStats` | `getStats(): CacheStats` | Returns hit/miss/size/hitRate statistics | Devuelve estadísticas de aciertos/fallos/tamaño/tasa |
+| `getSize` | `getSize(): number` | Returns approximate total size in bytes | Devuelve el tamaño total aproximado en bytes |
+| `prune` | `prune(): number` | Removes all fully expired entries, returns count pruned | Elimina todas las entradas totalmente expiradas, devuelve la cantidad |
+
+### CacheStats
+
+```typescript
+interface CacheStats {
+  hits: number;
+  misses: number;
+  size: number;     // Number of entries / Número de entradas
+  hitRate: number;   // 0–1
 }
 ```
 
-### 3. Invalidación / Invalidation
-**ES:** A veces el usuario edita o borra el catálogo, y sabes con total seguridad que la caché vieja ya no sirve.  
-**EN:** Sometimes users edit or delete catalog items, so you know the cached data is now stale.
+---
 
-```typescript
-// Forzar el borrado de la llave (ES) / Clear key specifically (EN)
-productCache.clear("CATALOG_GET_ALL");
+## 🧠 How Stale-While-Revalidate Works / Cómo Funciona Stale-While-Revalidate
 
-// Limpiar toda la caché por completo (ES) / Nuke entire cache (EN)
-productCache.clearAll();
+> **EN:** After the TTL expires, the data enters a "stale" period (controlled by `staleWhileRevalidate`). During this window, `get()` still returns the old data so your UI stays responsive, while you trigger a background refresh. Once the stale window also expires, `get()` returns `null`.
+>
+> **ES:** Después de que el TTL expira, los datos entran en un período "obsoleto" (controlado por `staleWhileRevalidate`). Durante esta ventana, `get()` aún devuelve los datos viejos para que tu UI permanezca receptiva, mientras disparas una recarga en segundo plano. Una vez que la ventana obsoleta también expira, `get()` devuelve `null`.
+
+```
+|←───── ttl ─────→|←── staleWhileRevalidate ──→|
+|     FRESH        |          STALE              |  EXPIRED (null)
+|   get() = data   |   get() = data (stale)     |  get() = null
+|  isStale = false  |  isStale = true            |
 ```
 
 ---
 
-## 🎓 El Secreto Profesional de RequestCache
+## 💡 Examples / Ejemplos
 
-**ES:** Si llamas a `cargarCatalogo()` 100 veces seguidas por error, este módulo atrapará las 99 y solo dejará pasar **UNA**. Combínalo con [RequestDeduplicator](RequestDeduplicator) para una aplicación virtualmente inquebrantable a nivel de tráfico HTTP.  
-**EN:** If you accidentally trigger `loadCatalog()` 100 consecutive times, this module catches 99 and only effectively fires **ONE**. Pair it with [RequestDeduplicator](RequestDeduplicator) for an ultra-resilient app.
+### Basic Usage / Uso Básico
+
+```typescript
+import { RequestCache } from "bytekit/request-cache";
+
+const cache = new RequestCache({
+  ttl: 60_000,                // 1 minute fresh
+  staleWhileRevalidate: 30_000, // 30 seconds stale window
+});
+
+// EN: Store a response
+cache.set("/api/users", [{ id: 1, name: "Alice" }]);
+
+// EN: Retrieve it
+const users = cache.get<{ id: number; name: string }[]>("/api/users");
+console.log(users); // [{ id: 1, name: "Alice" }]
+```
+
+### Stale-While-Revalidate Pattern / Patrón Stale-While-Revalidate
+
+```typescript
+async function fetchUsers() {
+  const url = "/api/users";
+  const cached = cache.get<User[]>(url);
+
+  if (cached) {
+    // EN: If data is stale, refresh in the background
+    // ES: Si los datos están obsoletos, refrescar en segundo plano
+    if (cache.isStale(url)) {
+      refreshInBackground(url);
+    }
+    return cached; // Return immediately (fresh or stale)
+  }
+
+  // EN: No cache at all — must fetch
+  // ES: Sin caché — hay que obtener datos
+  const data = await fetch(url).then(r => r.json());
+  cache.set(url, data);
+  return data;
+}
+
+async function refreshInBackground(url: string) {
+  const freshData = await fetch(url).then(r => r.json());
+  cache.set(url, freshData);
+}
+```
+
+### Cache with Options Key / Caché con Clave de Opciones
+
+```typescript
+// EN: Different options = different cache entries
+// ES: Diferentes opciones = diferentes entradas de caché
+cache.set("/api/users", adminUsers, undefined, { role: "admin" });
+cache.set("/api/users", guestUsers, undefined, { role: "guest" });
+
+const admins = cache.get("/api/users", { role: "admin" });
+const guests = cache.get("/api/users", { role: "guest" });
+```
+
+### Invalidation / Invalidación
+
+```typescript
+// EN: Invalidate a single entry
+cache.invalidate("/api/users/42");
+
+// EN: Invalidate all user-related entries using a glob pattern
+// ES: Invalidar todas las entradas relacionadas con usuarios usando un patrón glob
+cache.invalidatePattern("/api/users/*");
+```
+
+### Pruning Expired Entries / Limpiar Entradas Expiradas
+
+```typescript
+// EN: Remove all entries past their stale window
+// ES: Eliminar todas las entradas que superaron su ventana de obsolescencia
+const removedCount = cache.prune();
+console.log(`Pruned ${removedCount} expired entries`);
+```
+
+### Monitoring / Monitoreo
+
+```typescript
+const stats = cache.getStats();
+console.log(`Hit rate: ${(stats.hitRate * 100).toFixed(1)}%`);
+console.log(`Cache entries: ${stats.size}`);
+console.log(`Approx size: ${cache.getSize()} bytes`);
+```
+
+### Custom Key Generator / Generador de Claves Personalizado
+
+```typescript
+const cache = new RequestCache({
+  keyGenerator: (url, options) => {
+    // EN: Include only specific options in the cache key
+    // ES: Incluir solo opciones específicas en la clave de caché
+    const locale = (options as any)?.locale ?? "en";
+    return `${url}:${locale}`;
+  },
+});
+```
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[CacheManager]] — General-purpose multi-tier cache / Caché multi-nivel de propósito general
+- [[RequestDeduplicator]] — Deduplicate concurrent identical requests / Deduplicar solicitudes idénticas concurrentes
+- [[ApiClient]] — HTTP client that can leverage request caching / Cliente HTTP que puede aprovechar el caché de solicitudes

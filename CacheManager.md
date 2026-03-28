@@ -1,97 +1,172 @@
-# CacheManager
+# 🗃️ CacheManager
 
-> **Category:** Utility | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`CacheManager` creates a robust, multi-tier, in-memory cache system tailored for your Frontend or Backend Node applications. Unlike the simple `RequestCache` (which only caches raw HTTP outcomes), `CacheManager` can store deeply nested objects, user sessions, temporary math computations, or any arbitrary data type with a strict eviction strategy like Least-Recently-Used (LRU) and individual Time-To-Live (TTL) tracking.
-   
-**🇪🇸 Español:**
-`CacheManager` crea un sistema robusto de caché multi-nivel en memoria diseñado para tus aplicaciones de Frontend o Node backend. A diferencia del `RequestCache` sencillo (que solo almacena resultados HTTP brutos), `CacheManager` te permite almacenar objetos profundamente anidados, cálculos matemáticos pesados temporales, o cualquier tipo arbitrario de dato, implementando una estrategia LRU (el menos recientemente usado se borra) y un rastreo individual por tiempo de expiración (TTL).
+> **EN:** Multi-tier cache with in-memory LRU and optional localStorage persistence. Isomorphic — works in Node.js and browsers.
+>
+> **ES:** Caché multi-nivel con LRU en memoria y persistencia opcional en localStorage. Isomórfico — funciona en Node.js y navegadores.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Si tu app realiza sumatorias complejas sobre listas de 10,000 elementos, o renderizas un Dashboard que requiere juntar los datos de 5 colecciones que cambian 1 vez por día, no las recalcules cada vez que el usuario haga Scroll. Guárdalas en Memoria. Y mejor aún, no tienes que preocuparte de "quedarte sin RAM" en el cliente, gracias al algoritmo de Auto-Limpieza LRU.
-
-**EN:** If your app runs complex aggregations over 10,000 items, or renders a Dashboard combining 5 collections that naturally update once a day, never re-calculate on every user scroll. Store them efficiently in Memory. You won't have to worry about "OOM" (Out of Memory) crashes on the client, thanks to the automatic LRU self-cleaning algorithm discarding unused entries.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización y Reglas / Initialization & Rules
-**ES:** Definimos las reglas de tu caché. ¿Cuántas cosas puedes almacenar máximo, y cuánto vive típicamente una de ellas?  
-**EN:** Define your cache guidelines. How many maximum items, and what's the baseline survival time for an element?
+## 📦 Import
 
 ```typescript
-import { CacheManager } from "bytekit";
-
-// ES: Un caché para guardar Datos Demográficos. 
-// Nunca crecerá más allá de 500 ítems (para salvar memoria).
-// Su tiempo global de expiración por defecto es de 5 minutos (300000ms).
-const demograficosCache = new CacheManager({
-    maxSize: 500,         // Limite LRU (EN: LRU Maximum Keys)
-    defaultTtl: 300000    // Tiempo Base de vida en Milisegundos (EN: Ms Baseline TTL)
-});
+import { CacheManager, createCacheManager } from "bytekit/cache-manager";
+// or | o también:
+import { CacheManager, createCacheManager } from "bytekit";
 ```
 
-### 2. Guardando y Recuperando Datos / Setting and Getting
+---
 
-**ES:** Guarda objetos masivos tipados, y revísalos más tarde.  
-**EN:** Store massive typed objects safely, and retrieve them later.
+## ⚙️ Constructor
 
 ```typescript
-// La función original súper lenta / The super slow computing function:
-const calculoInmenso = { poblacionTotal: 8493021, ciudad: "Bogotá", densa: true };
+const cache = new CacheManager(options?: CacheManagerOptions);
+// or use the factory | o usa la factoría:
+const cache = createCacheManager(options?: CacheManagerOptions);
+```
 
-// ES: Guardamos y Tipamos.
-// EN: We set and strictly type it.
-demograficosCache.set("bogota-estadistica", calculoInmenso);
+### CacheManagerOptions
 
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `defaultTTL` | `number` | `Infinity` | Default time-to-live in milliseconds | Tiempo de vida por defecto en milisegundos |
+| `maxMemorySize` | `number` | `100` | Max entries in memory cache (LRU eviction) | Máximo de entradas en caché de memoria (desalojo LRU) |
+| `enableLocalStorage` | `boolean` | `false` | Enable localStorage as second tier | Habilitar localStorage como segundo nivel |
+| `enableIndexedDB` | `boolean` | `false` | Reserved for future IndexedDB support | Reservado para soporte futuro de IndexedDB |
 
-// Un componente montándose más tarde en la app (ES)
-// A brand new component mounting later (EN)
-const guardado = demograficosCache.get<{ poblacionTotal: number }>("bogota-estadistica");
+---
 
-if (guardado) {
-    console.log(`¡Encontrado en Caché en 0 ms! : ${guardado.poblacionTotal}`);
-} else {
-    // Si la consola arroja que esto se ejecuta, es porque 
-    // pasaron 5 minutos y se auto-eliminó, o porque 
-    // superamos las 500 Keys y fue purgado por desuso.
-    console.log("Datos viejos o expirados. Debes re-calcular.");
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `set` | `set(key: string, value: T, ttl?: number): void` | Stores a value with optional TTL (ms) | Almacena un valor con TTL opcional (ms) |
+| `get` | `get(key: string): T \| null` | Retrieves a value (checks memory → localStorage) | Obtiene un valor (revisa memoria → localStorage) |
+| `has` | `has(key: string): boolean` | Checks if a key exists and is not expired | Verifica si una clave existe y no ha expirado |
+| `delete` | `delete(key: string): void` | Removes a specific key from all tiers | Elimina una clave específica de todos los niveles |
+| `clear` | `clear(): void` | Clears all cached data | Limpia todos los datos en caché |
+| `getStats` | `getStats(): CacheStatistics` | Returns hit/miss/size statistics | Devuelve estadísticas de aciertos/fallos/tamaño |
+| `getOrCompute` | `getOrCompute(key: string, compute: () => Promise<T>, ttl?: number): Promise<T>` | Gets cached value or computes and caches it | Obtiene valor en caché o lo calcula y almacena |
+| `clearPattern` | `clearPattern(pattern: string): Promise<void>` | Clears entries matching a pattern | Limpia entradas que coincidan con un patrón |
+
+### CacheStatistics
+
+```typescript
+interface CacheStatistics {
+  hits: number;    // Successful cache reads / Lecturas exitosas del caché
+  misses: number;  // Cache misses / Fallos de caché
+  size: number;    // Current number of entries / Número actual de entradas
+  hitRate: number; // hits / (hits + misses), 0–1 / Tasa de aciertos, 0–1
 }
 ```
 
-### 3. Expiración Individual (TTL Override)
-**ES:** ¿Algunos datos deben morir súper rápido de forma especial? Envíalos y pisa el tiempo por defecto indicando milisegundos en el tercer parámetro.  
-**EN:** Do certain critical numbers need to die incredibly fast? Send them and override the global baseline by adding milliseconds gracefully to the third argument.
+---
 
-```typescript
-const liveBitcoinPrice = 85002;
+## 🧠 How It Works / Cómo Funciona
 
-// CACHÉ EXPLOSIVO MÁXIMO 2 SEGUNDOS DE VIDA (2000ms)
-// MAX 2-SECOND LIFE EXPECTANCY EXPLOSIVE CACHE
-demograficosCache.set("btc-usd-price", liveBitcoinPrice, 2000); 
+> **EN:** CacheManager uses a two-tier strategy. The **memory tier** (Map-based with LRU eviction) serves as the fast primary cache. When `enableLocalStorage` is true, data is also persisted to **localStorage** as a backup tier. On `get()`, memory is checked first; if the entry is missing but exists in localStorage, it is promoted back to memory.
+>
+> **ES:** CacheManager usa una estrategia de dos niveles. El **nivel de memoria** (basado en Map con desalojo LRU) sirve como caché primario rápido. Cuando `enableLocalStorage` es true, los datos también se persisten en **localStorage** como nivel de respaldo. En `get()`, se revisa la memoria primero; si la entrada falta pero existe en localStorage, se promueve de vuelta a memoria.
+
 ```
-
-### 4. Borrado Inteligente / Smart Cleanup
-
-```typescript
-// Destruye una clave inmediatamente (ES)
-demograficosCache.delete("btc-usd-price");
-
-// Comprueba cuántos elementos Válidos tienes ahora mismo ocupando memoria (ES/EN)
-console.log(demograficosCache.size()); 
-
-// Botón rojo: destruye TODOS los elementos dentro de este contexto de caché.
-demograficosCache.clear();
+┌──────────────────┐     miss     ┌───────────────────┐
+│   Memory Cache   │ ──────────▶  │  localStorage     │
+│   (LRU, fast)    │              │  (persistent)     │
+│                  │  ◀────────── │                   │
+└──────────────────┘   promote    └───────────────────┘
 ```
 
 ---
 
-## ⚡ Automatizado en la Arquitectura de Estado
-**¿Tu app de React usa Context o Pinia/Vuex?** Instanciar un solo `CacheManager` e inyectarlo en tu manejador de estado te ofrece persistencia veloz como la luz entre re-renderizados sin necesidad de recurrir a bases de datos en navegador que usan escrituras a disco duras (`IndexedDB` o `LocalStorage`). Esto es puramente variable de Memoria. Volará de rápido.
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
+
+```typescript
+import { createCacheManager } from "bytekit/cache-manager";
+
+const cache = createCacheManager<string>({
+  defaultTTL: 60_000,  // 1 minute
+  maxMemorySize: 50,
+});
+
+cache.set("greeting", "Hello, World!");
+console.log(cache.get("greeting")); // "Hello, World!"
+console.log(cache.has("greeting")); // true
+
+cache.delete("greeting");
+console.log(cache.get("greeting")); // null
+```
+
+### TTL (Time-To-Live)
+
+```typescript
+const cache = createCacheManager<number>();
+
+// EN: This entry expires after 5 seconds
+// ES: Esta entrada expira después de 5 segundos
+cache.set("counter", 42, 5000);
+
+console.log(cache.get("counter")); // 42
+// ... after 5 seconds / ... después de 5 segundos
+console.log(cache.get("counter")); // null
+```
+
+### With localStorage Persistence / Con Persistencia en localStorage
+
+```typescript
+const cache = createCacheManager<{ token: string }>({
+  enableLocalStorage: true,
+  defaultTTL: 3600_000, // 1 hour
+});
+
+// EN: Stored in memory AND localStorage — survives page refresh
+// ES: Almacenado en memoria Y localStorage — sobrevive al recargar la página
+cache.set("session", { token: "abc123" });
+```
+
+### getOrCompute Pattern / Patrón getOrCompute
+
+```typescript
+// EN: Fetch user only if not cached — avoids redundant API calls
+// ES: Obtiene usuario solo si no está en caché — evita llamadas API redundantes
+const user = await cache.getOrCompute("user:42", async () => {
+  const res = await fetch("https://api.example.com/users/42");
+  return res.json();
+}, 300_000); // Cache for 5 minutes / Caché por 5 minutos
+```
+
+### Monitoring Stats / Monitorear Estadísticas
+
+```typescript
+const stats = cache.getStats();
+
+console.log(`Hits: ${stats.hits}`);
+console.log(`Misses: ${stats.misses}`);
+console.log(`Size: ${stats.size}`);
+console.log(`Hit Rate: ${(stats.hitRate * 100).toFixed(1)}%`);
+// e.g., Hits: 87, Misses: 13, Size: 42, Hit Rate: 87.0%
+```
+
+### LRU Eviction / Desalojo LRU
+
+```typescript
+// EN: When memory reaches maxMemorySize, the oldest entry is evicted
+// ES: Cuando la memoria alcanza maxMemorySize, la entrada más antigua se desaloja
+const cache = createCacheManager<string>({ maxMemorySize: 3 });
+
+cache.set("a", "1");
+cache.set("b", "2");
+cache.set("c", "3");
+cache.set("d", "4"); // "a" is evicted / "a" es desalojado
+
+console.log(cache.get("a")); // null
+console.log(cache.get("d")); // "4"
+```
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[RequestCache]] — HTTP-specific cache with stale-while-revalidate / Caché específico para HTTP con stale-while-revalidate
+- [[StorageManager]] — Simple localStorage/sessionStorage wrapper with TTL / Wrapper simple de localStorage/sessionStorage con TTL
+- [[ApiClient]] — HTTP client that can leverage caching utilities / Cliente HTTP que puede aprovechar utilidades de caché

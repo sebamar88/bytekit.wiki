@@ -1,139 +1,191 @@
-# 📚 Bytekit Wiki
+# 🧰 bytekit Wiki
 
-**🇺🇸 English:** Welcome to the comprehensive documentation for Bytekit.  
-**🇪🇸 Español:** Bienvenido a la documentación completa de Bytekit.
+> **The zero-dependency TypeScript toolkit for isomorphic HTTP networking, async orchestration, and developer productivity.**
 
----
+> **🇪🇸 El toolkit TypeScript sin dependencias para networking HTTP isomórfico, orquestación asíncrona y productividad del desarrollador.**
 
-## 🎯 What is Bytekit & Why Use It? / ¿Qué es Bytekit y por qué usarlo?
-
-**ES:** **Bytekit** nace de una necesidad común: las aplicaciones modernas necesitan consumir APIs y manejar asincronía de forma robusta, pero depender de librerías pesadas (como `axios` + sus dependencias) o escribir manualmente las mitigaciones de error sobre `fetch` termina creando código repetitivo y difícil de mantener.
-
-**EN:** **Bytekit** was born from a common need: modern apps must consume APIs and handle concurrency robustly. Relying on heavy libraries (like `axios` and its dependencies) or manually writing error mitigations over raw `fetch` ends up creating massive, repetitive, hard-to-maintain code.
-
-### Who is this for? / ¿Para quién es esta librería?
-**ES:** Desde **trainees hasta seniors**, Bytekit está diseñado para que implementes buenas prácticas de conectividad **por defecto**, sin tener que programarlas tú mismo.  
-**EN:** Ranging from **trainees to senior architects**, Bytekit is designed for you to implement connectivity best practices **by default**, without manually programming them yourself.
-
-### Key Advantages / Ventajas clave:
-1. **🛡️ Automatic Resilience / Resiliencia Automática:**  
-   **EN:** Did the network drop for a microsecond? Bytekit retries automatically. External server completely down? The *Circuit Breaker* stops outbound calls so your app doesn't freeze.  
-   **ES:** ¿Se cayó la red por un microsegundo? Bytekit reintenta automáticamente. ¿El servidor externo se cayó por completo? El *Circuit Breaker* detiene las llamadas para no saturar tu app.
-2. **✅ Strict Typing & Validation / Tipado estricto y Validación:**  
-   **EN:** Never trust backend responses blindly. With built-in adapters for Zod and Valibot, Bytekit validates incoming data structures before they even touch your UI state.  
-   **ES:** No confíes ciegamente en lo que el backend responde. Con adaptadores integrados para Zod y Valibot, Bytekit valida la estructura de los datos antes de que lleguen a tu código.
-3. **🪶 Deep-Zero External Dependencies / Cero Dependencias:**  
-   **EN:** Extremely lightweight. Built natively to run both in Node.js and the Browser (Isomorphic) without bloating your production bundle.  
-   **ES:** Extremadamente ligero. Construido de forma nativa para funcionar tanto en Node.js como en el Navegador sin engordar el bundle.
-4. **🚦 Traffic Control / Control de Tráfico Purgado:**  
-   **EN:** Handling caching (`RequestCache`), in-flight request deduplication (`RequestDeduplicator`), and strict client rate limits (`RateLimiter`) directly from the core.  
-   **ES:** Incluye manejo de caché, deduplicación de peticiones colisionando y límites de tasa de forma nativa.
+[![npm](https://img.shields.io/npm/v/bytekit)](https://www.npmjs.com/package/bytekit)
+[![GitHub](https://img.shields.io/github/stars/sebamaster-control/bytekit)](https://github.com/sebamaster-control/bytekit)
 
 ---
 
-## 🚀 Quick Guide for Beginners / Guía Rápida para Principiantes
+## 📚 Table of Contents / Tabla de Contenidos
 
-### 1. Installation / Instalación
+### 🌐 Core — Networking & HTTP
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [ApiClient](ApiClient) | Full-featured HTTP client with interceptors, retry, cache & streaming | Cliente HTTP completo con interceptores, reintentos, caché y streaming |
+| [RetryPolicy](RetryPolicy) | Retry strategies with exponential/linear/custom backoff | Estrategias de reintento con backoff exponencial/lineal/personalizado |
+| [CircuitBreaker](CircuitBreaker) | Circuit breaker pattern (closed → open → half-open) | Patrón circuit breaker (cerrado → abierto → semi-abierto) |
+| [ResponseValidator](ResponseValidator) | Validate API responses against schemas | Valida respuestas de API contra esquemas |
+| [SchemaAdapter](SchemaAdapter) | Transform API payloads between different schemas | Transforma payloads de API entre diferentes esquemas |
+
+### ⚡ Async — Asynchronous Utilities
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [Async Toolkit](Async-Toolkit) | sleep, timeout, retry, parallel, sequential, race, allSettled, debounce, throttle | sleep, timeout, retry, parallel, sequential, race, allSettled, debounce, throttle |
+
+### 📦 Caching & Deduplication
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [CacheManager](CacheManager) | TTL-based in-memory cache with LRU eviction | Caché en memoria con TTL y desalojo LRU |
+| [RequestCache](RequestCache) | HTTP request-level caching | Caché a nivel de petición HTTP |
+| [RequestDeduplicator](RequestDeduplicator) | Deduplicates identical in-flight requests | Deduplica peticiones idénticas en vuelo |
+
+### 🔒 Security & Cryptography
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [CryptoUtils](CryptoUtils) | Tokens, UUIDs, hashing, HMAC, AES-256-GCM encryption | Tokens, UUIDs, hashing, HMAC, cifrado AES-256-GCM |
+
+### 🛡️ Error Handling & Resilience
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [ErrorBoundary](ErrorBoundary) | Application error boundary with typed errors & recovery | Boundary de errores con tipos y recuperación |
+| [RateLimiter](RateLimiter) | Token bucket / sliding window rate limiting | Limitador de tasa con token bucket / ventana deslizante |
+
+### 📊 Observability & Debugging
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [Logger](Logger) | Structured logging with levels, formatters & transports | Logging estructurado con niveles, formateadores y transportes |
+| [Profiler](Profiler) | Performance profiling & debug timing utilities | Perfilado de rendimiento y utilidades de temporización |
+
+### 🔧 Helpers & Utilities
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [EventEmitter](EventEmitter) | Typed pub/sub event system | Sistema de eventos pub/sub tipado |
+| [PollingHelper](PollingHelper) | Configurable polling with backoff & abort | Polling configurable con backoff y cancelación |
+| [FileUploadHelper](FileUploadHelper) | File uploads with chunking & progress | Subida de archivos con chunking y progreso |
+| [StreamingHelper](StreamingHelper) | Stream reading, SSE parsing, NDJSON | Lectura de streams, parsing SSE, NDJSON |
+| [WebSocketHelper](WebSocketHelper) | WebSocket client with auto-reconnect | Cliente WebSocket con reconexión automática |
+| [UrlHelper](UrlHelper) | URL parsing, building, query params & slugify | Parsing de URL, construcción, query params y slugify |
+| [DiffUtils](DiffUtils) | Deep/shallow object diffing, patch/unpatch | Diff profundo/superficial de objetos, patch/unpatch |
+| [CompressionUtils](CompressionUtils) | LZ-based string compression | Compresión de strings basada en LZ |
+
+### 💾 Storage & Environment
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [StorageManager](StorageManager) | Isomorphic localStorage/sessionStorage abstraction | Abstracción isomórfica de localStorage/sessionStorage |
+| [EnvManager](EnvManager) | Environment variable management with validation | Gestión de variables de entorno con validación |
+
+### 🖥️ CLI Tools
+
+| Module | Description (EN) | Descripción (ES) |
+|--------|-------------------|-------------------|
+| [CLI Overview](CLI-Overview) | bytekit command-line interface | Interfaz de línea de comandos de bytekit |
+| [Type Generator](CLI-Type-Generator) | Generate TypeScript types from API responses | Genera tipos TypeScript a partir de respuestas de API |
+| [Swagger Generator](CLI-Swagger-Generator) | Generate DTOs from OpenAPI/Swagger specs | Genera DTOs a partir de specs OpenAPI/Swagger |
+| [DDD Scaffolding](CLI-DDD-Scaffolding) | Hexagonal architecture boilerplate generator | Generador de boilerplate con arquitectura hexagonal |
+
+---
+
+## 🗺️ Architecture Overview / Vista General de la Arquitectura
+
+```
+bytekit
+├── Core HTTP         ApiClient ← RetryPolicy ← CircuitBreaker
+│                       ↕              ↕
+│                   RequestCache   ResponseValidator ← SchemaAdapter
+│                   RequestDeduplicator
+│
+├── Async             sleep · timeout · retry · parallel · sequential
+│                     race · allSettled · debounce · throttle
+│
+├── Caching           CacheManager (LRU + TTL)
+│
+├── Security          CryptoUtils (tokens, hashing, encryption)
+│
+├── Resilience        ErrorBoundary · RateLimiter
+│
+├── Observability     Logger · Profiler
+│
+├── Helpers           EventEmitter · PollingHelper · FileUploadHelper
+│                     StreamingHelper · WebSocketHelper · UrlHelper
+│                     DiffUtils · CompressionUtils
+│
+├── Storage           StorageManager · EnvManager
+│
+└── CLI               --type · --swagger · --ddd
+```
+
+---
+
+## 🚀 Quick Start / Inicio Rápido
 
 ```bash
+# Install / Instalar
 npm install bytekit
-# or using pnpm / o usando pnpm
+# or / o
 pnpm add bytekit
 ```
 
-### 2. Your First HTTP Client / Tu Primer Cliente HTTP
-
-**ES:** La forma correcta de usar Bytekit es centralizar la configuración en un archivo `api.ts`.  
-**EN:** The correct way to consume Bytekit is centralizing its configuration in a shared `api.ts` file.
-
 ```typescript
-// api.ts
-import { createApiClient } from "bytekit";
+// HTTP Client
+import { ApiClient } from "bytekit/api-client";
 
-// EN: Instantiate the client ONCE for the whole app.
-// ES: Instanciamos el cliente una sola vez para toda la app.
-export const api = createApiClient({ 
-    baseUrl: "https://api.tu-proyecto.com/v1",
-    timeoutMs: 10000, // 10s maximum lifespan
-    locale: "es"      // Default error translations / Errores en español
-});
-```
+// Async Utilities
+import { sleep, retry, parallel } from "bytekit/async";
 
-### 3. Consuming Data / Consumiendo Datos
+// Caching
+import { CacheManager } from "bytekit/cache";
 
-**ES:** Utilízalo en tus componentes con un tipado de TypeScript seguro. ¡Extremadamente intuitivo!  
-**EN:** Use it inside components with robust TypeScript typings. Extremely intuitive!
-
-```typescript
-import { api } from "./api";
-
-// EN: Interface defining exactly what we expect from the backend.
-// ES: Interfaz que define exactamente qué esperamos del backend.
-interface User {
-    id: string;
-    name: string;
-}
-
-async function fetchUsers() {
-    try {
-        // EN: By passing <User[]> we command TypeScript to type the output.
-        // ES: Al pasar <User[]> le decimos a TypeScript qué datos esperamos.
-        const users = await api.get<User[]>("/users");
-        console.log(`Loaded ${users.length} users successfully.`);
-    } catch (error) {
-        // EN: Errors arrive already parsed and ready to be displayed.
-        // ES: Los errores ya vienen parseados y listos para mostrar.
-        console.error("Failed:", error.message);
-    }
-}
+// CLI (from terminal)
+// npx bytekit --type https://api.example.com/users
 ```
 
 ---
 
-## 🧩 Documentation Navigation / Navegación
+## 🔗 Quick Links / Enlaces Rápidos
 
-### 🌐 Core Module: Networking / Red
-**ES:** El corazón de Bytekit. Entender esto es clave para apps estables.  
-**EN:** The beating heart of Bytekit. Mastering this means stable applications.
-
-- **[ApiClient](ApiClient)** 🌟 *(Empieza por aquí / Start here)* - HTTP client with retries, validation, and timeouts.
-- **[RetryPolicy](RetryPolicy)** - Strategies for automatic network healing.
-- **[CircuitBreaker](CircuitBreaker)** - Fuses that protect your app against dead external endpoints.
-- **[ResponseValidator](ResponseValidator)** - Guarantee the backend structure matches your expected schema.
-- **[RateLimiter](RateLimiter)** - Control maximum allowed calls inside defined timeframes.
-- **[RequestCache](RequestCache)** - Powerful in-memory identical request caching.
-- **[RequestDeduplicator](RequestDeduplicator)** - Prevent firing the same duplicated request simultaneously.
-- **[ErrorBoundary](ErrorBoundary)** - Capture cascading async network errors gracefully.
-
-### 🛠️ Helper Modules / Módulos Helpers
-**ES:** Utilidades de uso diario que te salvarán horas.  
-**EN:** Daily utility modules that will save you debugging hours.
-
-- **[EnvManager](EnvManager)** - Manage and type environment variables safely.
-- **[StorageManager](StorageManager)** - TTL-enabled `localStorage`/`sessionStorage` wrapper.
-- **[FileUploadHelper](FileUploadHelper)** - Simplify heavy multipart/form-data uploading.
-- **[UrlHelper](UrlHelper)** - Deep object serialization and SEO-friendly URL Slug generation for complex URIs.
-- **[StreamingHelper](StreamingHelper)** - Stream uploading and downloading simplified.
-- **[WebSocketHelper](WebSocketHelper)** - Bidirectional live-connectivity connections made easy.
-
-### ⚙️ Utility Modules / Utilidades Avanzadas
-**ES:** Herramientas para telemetría, caché complejo, y cifrado.  
-**EN:** Telemetry, deep caching, and cryptography tools.
-
-- **[Logger](Logger)** - Structured, multi-environment leveled loggers.
-- **[Profiler](Profiler)** - Exact execution-time performance measurer.
-- **[CacheManager](CacheManager)** - Deep LRU generic payload memory cache.
-- **[EventEmitter](EventEmitter)** - Fully isomorphic publish-subscribe event bus.
-- **[DiffUtils](DiffUtils)** - Spot deep object mutations and partial differences.
-- **[PollingHelper](PollingHelper)** - Safe asynchronous repeated-task chronometers.
-- **[CryptoUtils](CryptoUtils)** - Secure tokens, hashing, Base64, and HMAC generation.
-- **[CompressionUtils](CompressionUtils)** - In-browser and Node string aggregations & compression.
+| Resource | Link |
+|----------|------|
+| 📦 npm | [bytekit on npm](https://www.npmjs.com/package/bytekit) |
+| 🐙 GitHub | [bytekit on GitHub](https://github.com/sebamaster-control/bytekit) |
+| 📂 Examples | [examples/](https://github.com/sebamaster-control/bytekit/tree/main/examples) |
+| 📖 API Docs | [API Reference](https://github.com/sebamaster-control/bytekit/blob/main/docs/API.md) |
+| 📝 Changelog | [CHANGELOG.md](https://github.com/sebamaster-control/bytekit/blob/main/CHANGELOG.md) |
+| 🤝 Contributing | [CONTRIBUTING.md](https://github.com/sebamaster-control/bytekit/blob/main/CONTRIBUTING.md) |
 
 ---
 
-## 🔗 Official Links / Oficial
+## 📖 All Wiki Pages / Todas las Páginas del Wiki
 
-- **[📦 NPM Package](https://www.npmjs.com/package/bytekit)**
-- **[🐙 Github Repository](https://github.com/sebamar88/bytekit)**
-- **[📋 Bug Reports & Issues](https://github.com/sebamar88/bytekit/issues)**
-- **[🚀 Check Code Examples](https://github.com/sebamar88/bytekit/tree/main/examples)**
+1. [ApiClient](ApiClient)
+2. [Async Toolkit](Async-Toolkit)
+3. [CacheManager](CacheManager)
+4. [CircuitBreaker](CircuitBreaker)
+5. [CLI Overview](CLI-Overview)
+6. [CLI DDD Scaffolding](CLI-DDD-Scaffolding)
+7. [CLI Swagger Generator](CLI-Swagger-Generator)
+8. [CLI Type Generator](CLI-Type-Generator)
+9. [CompressionUtils](CompressionUtils)
+10. [CryptoUtils](CryptoUtils)
+11. [DiffUtils](DiffUtils)
+12. [EnvManager](EnvManager)
+13. [ErrorBoundary](ErrorBoundary)
+14. [EventEmitter](EventEmitter)
+15. [FileUploadHelper](FileUploadHelper)
+16. [Logger](Logger)
+17. [PollingHelper](PollingHelper)
+18. [Profiler](Profiler)
+19. [RateLimiter](RateLimiter)
+20. [RequestCache](RequestCache)
+21. [RequestDeduplicator](RequestDeduplicator)
+22. [ResponseValidator](ResponseValidator)
+23. [RetryPolicy](RetryPolicy)
+24. [SchemaAdapter](SchemaAdapter)
+25. [StorageManager](StorageManager)
+26. [StreamingHelper](StreamingHelper)
+27. [UrlHelper](UrlHelper)
+28. [WebSocketHelper](WebSocketHelper)
+
+---
+
+*Last updated: 2025*

@@ -1,83 +1,196 @@
-# CircuitBreaker
+# ⚡ CircuitBreaker
 
-> **Category:** Core | **[⬅️ Back to index / Volver al índice](Home)**
-
----
-
-**🇺🇸 English:** 
-`CircuitBreaker` implements the classical architectural pattern "Circuit Breaker" to physically protect calls directly towards unstable services. It detects continuous failures, and after a set limit, it "trips" the circuit open, preventing new requests from being sent immediately. This relieves backend pressure so it can recover, and saves the client hanging browser threads waiting.
-   
-**🇪🇸 Español:**
-`CircuitBreaker` implementa el clásico patrón de sistema "Fusible (Circuit Breaker)" para blindar llamadas críticas hacia servicios que tienden a caerse. Si detecta demasiados fallos seguidos, el fusible "salta" (Circuit Open), e impide inmediatamente y sin espera enviar nuevas solicitudes. Se le da un respiro al backend asfixiado para que se recupere, y salva a la conexión del cliente (frontend) de quedarse colgada inútilmente esperando.
+> **EN:** Prevents cascading failures by stopping requests to unhealthy services and auto-recovering after a cooldown.
+>
+> **ES:** Previene fallos en cascada deteniendo solicitudes a servicios no saludables y recuperándose automáticamente tras un período de enfriamiento.
 
 ---
 
-## 💡 ¿Por Qué Usarlo? / Why Use It?
-
-**ES:** Si tu proveedor de Email (e.g. SendGrid) se cae. Si simplemente intentaras conectarte, cada vez recibirías un timeout en tu UI luego de 30 segundos, congelando la interfaz a docenas de usuarios. Con un Circuit Breaker, al 3er fallo consecutivo, la 4ta persona recibirá el error de red de forma **INMEDIATA** (0 ms) sin intentar enviar el email a un servidor ya muerto. La app se vuelve súper fluida en su peor momento.
-
-**EN:** If your external email provider goes down, subsequent requests will just hang your UI waiting for an impossible server reply (timeouts). With a CircuitBreaker, after 3 back-to-back failures, users 4 and 5 will get a network fallback Error **IMMEDIATELY** without triggering a real ping. The web app stays incredibly fast and resilient even during severe backend downtime.
-
----
-
-## 🚀 Implementación / Implementation
-
-### 1. Inicialización del Fusible / Circuit Setup
-**ES:** Vamos a crear el Breaker, indicando en qué momento debe "abrirse" (salto de protección).  
-**EN:** Let's create the Breaker, telling it exactly when to "open" the circuit (trip the fuse).
+## 📦 Import
 
 ```typescript
+import { CircuitBreaker } from "bytekit/retry-policy";
+// or | o también:
 import { CircuitBreaker } from "bytekit";
-
-const externalApiBreaker = new CircuitBreaker({ 
-    failureThreshold: 3,     // Saltar si ocurren 3 fallos seguidos (ES)
-                             // Trip open if 3 consecutive failures occur (EN)
-                             
-    resetTimeoutMs: 15000    // Esperar 15 segundos antes de "volver a intentar" 
-                             // en modo medio cerrado (ES/EN)
-});
 ```
 
-### 2. Ejecutando Tareas Sensibles / Executing Sensitive Operations
+---
 
-**ES:** No hables directamente con tu API, inyéctala dentro de `execute()`.  
-**EN:** Don't talk directly with the failing API, wire it inside `execute()`.
+## ⚙️ Constructor
 
 ```typescript
-async function fetchCriticalData() {
-    try {
-        // En vez de ejecutar api.get directamente
-        // Instead of running api.get directly
-        
-        const data = await externalApiBreaker.execute(async () => {
-             // Solo hará esto si el Circuito está "Cerrado" y Sano
-             // It will ONLY run this if the circuit is "Closed" and Healthy!
-             return await fetch("https://third-party-api.com/status");
-        });
-        
-        console.log("Respuesta real conseguida!", data);
+const breaker = new CircuitBreaker(config?: CircuitBreakerConfig);
+```
 
-    } catch (error) {
-        // ES: Si el Circuito estaba abierto (roto), error caerá aquí 
-        // instantáneamente sin si quiera intentar el Fetch.
-        // EN: If Circuit was Open (Broken), the error will land here  
-        // instantly without even trying the fetch.
-        
-        console.log("El Servicio está caído en este momento. Intente más tarde.");
-    }
+### CircuitBreakerConfig
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `failureThreshold` | `number` | `5` | Failures before opening the circuit | Fallos antes de abrir el circuito |
+| `successThreshold` | `number` | `2` | Successes in half-open to close the circuit | Éxitos en half-open para cerrar el circuito |
+| `timeoutMs` | `number` | `60000` | Time (ms) before attempting recovery | Tiempo (ms) antes de intentar recuperación |
+| `errorMessageFormatter` | `(ms: number) => string` | `undefined` | Custom error message when circuit is open | Mensaje de error personalizado cuando el circuito está abierto |
+
+---
+
+## 📋 Methods / Métodos
+
+| Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `execute` | `execute<T>(fn: () => Promise<T>): Promise<T>` | Executes `fn` with circuit breaker protection | Ejecuta `fn` con protección del circuit breaker |
+| `getState` | `getState(): CircuitBreakerState` | Returns current state: `"closed"` \| `"open"` \| `"half-open"` | Devuelve el estado actual |
+| `reset` | `reset(): void` | Manually resets to closed state | Reinicia manualmente al estado cerrado |
+
+---
+
+## 🧠 How It Works / Cómo Funciona
+
+> **EN:** The Circuit Breaker pattern is inspired by electrical circuit breakers. It monitors failures and "trips" (opens) when too many occur, preventing further damage. After a cooldown, it allows a few trial requests to see if the service has recovered.
+>
+> **ES:** El patrón Circuit Breaker se inspira en los interruptores eléctricos. Monitorea fallos y se "dispara" (abre) cuando ocurren demasiados, previniendo más daño. Tras un enfriamiento, permite unas pocas solicitudes de prueba para verificar si el servicio se ha recuperado.
+
+### State Diagram / Diagrama de Estados
+
+```
+                    ┌─────────────────────────────────────┐
+                    │                                     │
+                    ▼                                     │
+             ┌──────────┐     failures ≥ threshold   ┌────────┐
+             │  CLOSED   │ ─────────────────────────▶ │  OPEN  │
+             │ (normal)  │                            │ (fail) │
+             └──────────┘                            └────────┘
+                    ▲                                     │
+                    │                                     │
+                    │  successes ≥ threshold         timeout expired
+                    │                                     │
+                    │         ┌─────────────┐             │
+                    └──────── │  HALF-OPEN   │ ◀──────────┘
+                              │  (testing)   │
+                              └─────────────┘
+                                     │
+                                     │ failure
+                                     ▼
+                                ┌────────┐
+                                │  OPEN  │
+                                └────────┘
+```
+
+### States / Estados
+
+| State / Estado | Description (EN) | Descripción (ES) |
+|---|---|---|
+| **closed** | Normal operation — requests pass through | Operación normal — las solicitudes pasan |
+| **open** | Circuit tripped — all requests are rejected immediately | Circuito disparado — todas las solicitudes se rechazan de inmediato |
+| **half-open** | Recovery testing — limited requests allowed to probe the service | Prueba de recuperación — solicitudes limitadas para sondear el servicio |
+
+### Transition Rules / Reglas de Transición
+
+1. **closed → open:** When `failureCount ≥ failureThreshold` (default: 5 failures).
+2. **open → half-open:** When `timeoutMs` has elapsed since the last failure (default: 60s).
+3. **half-open → closed:** When `successCount ≥ successThreshold` consecutive successes (default: 2).
+4. **half-open → open:** On any single failure during the half-open probe.
+
+---
+
+## 💡 Examples / Ejemplos
+
+### Basic Usage / Uso Básico
+
+```typescript
+import { CircuitBreaker } from "bytekit/retry-policy";
+
+const breaker = new CircuitBreaker();
+
+try {
+  const data = await breaker.execute(async () => {
+    const res = await fetch("https://api.example.com/data");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  });
+  console.log(data);
+} catch (error) {
+  console.error("Request failed:", error.message);
+  // EN: If circuit is open → "Circuit breaker is open. Retry after Xms"
+  // ES: Si el circuito está abierto → "Circuit breaker is open. Retry after Xms"
 }
 ```
 
-### 3. Estados / Circuit States
-- **Cerrado (`"closed"`)**: Sano. Todos los HTTP fluyen normal.
-- **Abierto (`"open"`)**: Roto. Los HTTP lanzan error Inmediatamente y no salen.
-- **Semi Abierto (`"half-open"`)**: Han pasado los segundos definidos en `resetTimeoutMs`. Al primer intento, si funciona, volveremos a modo Sano (`closed`). Si este primer tester vuelve a fallar, nos volcamos instantáneo de nuevo hacia Roto (`open`).
+### Custom Configuration / Configuración Personalizada
 
 ```typescript
-console.log(externalApiBreaker.getState()); // Ej: "closed"
+const breaker = new CircuitBreaker({
+  failureThreshold: 3,
+  successThreshold: 1,
+  timeoutMs: 30000, // 30 seconds cooldown
+  errorMessageFormatter: (ms) =>
+    `🚫 Service unavailable. Try again in ${Math.ceil(ms / 1000)}s`,
+});
+```
+
+### Checking State / Verificar Estado
+
+```typescript
+console.log(breaker.getState()); // "closed" | "open" | "half-open"
+
+if (breaker.getState() === "open") {
+  // EN: Show fallback UI or cached data
+  // ES: Mostrar UI de respaldo o datos en caché
+  showCachedData();
+}
+```
+
+### Manual Reset / Reinicio Manual
+
+```typescript
+// EN: Force the circuit breaker back to closed state (e.g., after deployment)
+// ES: Forzar el circuit breaker de vuelta al estado cerrado (ej: tras un despliegue)
+breaker.reset();
+console.log(breaker.getState()); // "closed"
+```
+
+### With ApiClient / Con ApiClient
+
+```typescript
+import { ApiClient } from "bytekit/api-client";
+
+const client = new ApiClient({
+  baseUrl: "https://api.example.com",
+  circuitBreaker: {
+    failureThreshold: 3,
+    timeoutMs: 30000,
+  },
+});
+
+// EN: Circuit breaker protects all requests through this client
+// ES: El circuit breaker protege todas las solicitudes a través de este cliente
+const users = await client.get("/users");
+```
+
+### Combined with RetryPolicy / Combinado con RetryPolicy
+
+```typescript
+import { ApiClient } from "bytekit/api-client";
+
+// EN: Retries first, then circuit breaker tracks overall failures
+// ES: Primero reintenta, luego el circuit breaker rastrea los fallos generales
+const client = new ApiClient({
+  baseUrl: "https://api.example.com",
+  retryPolicy: { maxAttempts: 3 },
+  circuitBreaker: { failureThreshold: 5, timeoutMs: 60000 },
+});
 ```
 
 ---
 
-## ⚡ Automatizado en Bytekit
-**¿Un secreto?** El core `ApiClient` de Bytekit incluye uno internamente y automáticamente si se lo configuras al iniciar el HTTP client. Sin embargo, usar este `CircuitBreaker` tú mismo y a mano es vital para proteger conexiones directas a APIs que no pasen por Bytekit (Llamadas a Firebase SDK, Sockets de terceros, o AWS SDK).
+## ⚠️ Important Notes / Notas Importantes
+
+> **EN:** When the circuit is **open**, `execute()` throws immediately without calling your function. This protects the downstream service from being overwhelmed and saves network resources.
+>
+> **ES:** Cuando el circuito está **abierto**, `execute()` lanza un error inmediatamente sin llamar a tu función. Esto protege al servicio downstream de ser sobrecargado y ahorra recursos de red.
+
+---
+
+## 🔗 See Also / Véase También
+
+- [[RetryPolicy]] — Automatic retry with exponential backoff / Reintentos automáticos con retroceso exponencial
+- [[ApiClient]] — HTTP client with built-in circuit breaker / Cliente HTTP con circuit breaker integrado
