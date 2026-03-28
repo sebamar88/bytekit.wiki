@@ -22,6 +22,7 @@ import {
   TimeoutError,
   AbortError,
   RetryError,
+  PoolTimeoutError,
   // Functions
   sleep,
   timeout,
@@ -33,10 +34,15 @@ import {
   allSettled,
   debounceAsync,
   throttleAsync,
+  // Classes
+  PromisePool,
 } from "bytekit/async";
 
+// Types
+import type { PromisePoolOptions } from "bytekit/async";
+
 // Or from the barrel | O desde el barrel:
-import { sleep, retry, parallel } from "bytekit";
+import { sleep, retry, parallel, PromisePool } from "bytekit";
 ```
 
 ---
@@ -55,6 +61,7 @@ import { sleep, retry, parallel } from "bytekit";
 | `allSettled` | Categorized Promise.allSettled | Promise.allSettled categorizado |
 | `debounceAsync` | Debounce async functions | Debounce para funciones async |
 | `throttleAsync` | Throttle async functions | Throttle para funciones async |
+| `PromisePool` | Reusable concurrency pool with timeout & error hooks | Pool de concurrencia reutilizable con timeout y hooks de error |
 
 ---
 
@@ -69,6 +76,7 @@ import { sleep, retry, parallel } from "bytekit";
 | `TimeoutError` | `new TimeoutError(message, timeout)` | `.timeout: number` | Thrown when a timeout elapses before the promise settles | Lanzado cuando un timeout expira antes de que la promise se resuelva |
 | `AbortError` | `new AbortError(message?)` | — | Thrown when an operation is cancelled via `AbortSignal`. Default message: `"Operation aborted"` | Lanzado cuando una operación se cancela vía `AbortSignal`. Mensaje por defecto: `"Operation aborted"` |
 | `RetryError` | `new RetryError(message, attempts, lastError)` | `.attempts: number`, `.lastError: unknown` | Thrown when all retry attempts are exhausted | Lanzado cuando todos los intentos de reintento se agotan |
+| `PoolTimeoutError` | `new PoolTimeoutError(timeoutMs)` | — | Thrown by `PromisePool` when an individual task exceeds its per-task `timeout` | Lanzado por `PromisePool` cuando una tarea individual supera su `timeout` por tarea |
 
 ### Usage Example / Ejemplo de Uso
 
@@ -181,6 +189,14 @@ interface ThrottledFunction<TArgs extends any[], TReturn> {
   cancel(): void;                       // Cancel any queued execution
 }
 ```
+
+### PromisePoolOptions
+
+| Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `concurrency` | `number` | — | Max tasks running simultaneously. Minimum: 1 | Máximo de tareas ejecutándose simultáneamente. Mínimo: 1 |
+| `timeout` | `number` | `undefined` | Per-task timeout in ms. Must be > 0 | Timeout por tarea en ms. Debe ser > 0 |
+| `onError` | `(error: Error, taskIndex: number) => void` | `undefined` | Callback invoked when a task fails. Pool continues after being called | Callback invocado cuando una tarea falla. El pool continúa tras ser invocado |
 
 ---
 
@@ -870,6 +886,128 @@ throttledScroll.cancel();
 
 ---
 
+## 🎯 PromisePool
+
+> **EN:** A reusable, class-based concurrency controller. Unlike `parallel()`, `PromisePool` is stateful (persists between `run()` calls), isolates individual task errors via `onError` without stopping the entire pool, and supports per-task timeouts. Ideal for batched workloads, API rate limiting, and long-running pipelines.
+>
+> **ES:** Un controlador de concurrencia reutilizable basado en clases. A diferencia de `parallel()`, `PromisePool` es con estado (persiste entre llamadas `run()`), aísla errores individuales de tareas vía `onError` sin detener el pool, y soporta timeouts por tarea. Ideal para cargas de trabajo por lotes, rate limiting de APIs y pipelines de larga duración.
+
+### Signature / Firma
+
+```typescript
+class PromisePool {
+  constructor(options: PromisePoolOptions)
+  run<T>(tasks: Array<() => Promise<T>>): Promise<T[]>
+}
+```
+
+| Parameter / Parámetro | Type / Tipo | Required | Description (EN) | Descripción (ES) |
+|---|---|---|---|---|
+| `options.concurrency` | `number` | ✅ | Max tasks running simultaneously (minimum: 1) | Máximo de tareas ejecutándose simult. (mínimo: 1) |
+| `options.timeout` | `number` | ❌ | Per-task timeout in ms. Must be > 0 | Timeout por tarea en ms. Debe ser > 0 |
+| `options.onError` | `(error: Error, taskIndex: number) => void` | ❌ | Called when a task fails. Pool continues. | Llamado cuando una tarea falla. El pool continúa. |
+
+| Throws / Lanza | When / Cuándo |
+|---|---|
+| `TypeError` | `concurrency < 1`, `timeout <= 0`, tasks is not an array, or any element is not a function / `concurrency < 1`, `timeout <= 0`, tasks no es un array, o algún elemento no es función |
+| `PoolTimeoutError` | A task exceeds the configured `timeout` / Una tarea supera el `timeout` configurado |
+
+### PromisePool vs parallel() comparison / Comparación PromisePool vs parallel()
+
+| Feature / Característica | `parallel()` | `PromisePool` |
+|---|---|---|
+| API style | Functional (one-shot) | Class-based (reusable) |
+| Reusable across batches | ❌ | ✅ |
+| Per-task timeout | ❌ | ✅ |
+| `onError` hook | ❌ | ✅ |
+| Error stops pool | ✅ (throws) | ❌ (continues) |
+| Suitable for | One-time task lists | Long-running pipelines, API rate limiting |
+
+### Examples / Ejemplos
+
+```typescript
+import { PromisePool, PoolTimeoutError } from "bytekit/async";
+
+// EN: Limit concurrent file uploads to 3
+// ES: Limitar uploads de archivos concurrentes a 3
+const pool = new PromisePool({ concurrency: 3 });
+
+const results = await pool.run(
+  files.map((file) => () => uploadFile(file))
+);
+
+// EN: Reuse the pool for a second batch
+// ES: Reutilizar el pool para un segundo lote
+const moreResults = await pool.run(
+  otherFiles.map((file) => () => uploadFile(file))
+);
+```
+
+```typescript
+import { PromisePool, PoolTimeoutError } from "bytekit/async";
+
+// EN: Per-task timeout with graceful error handling
+// ES: Timeout por tarea con manejo graceful de errores
+const pool = new PromisePool({
+  concurrency: 2,
+  timeout: 3000,
+  onError(error, taskIndex) {
+    if (error instanceof PoolTimeoutError) {
+      console.warn(`Task ${taskIndex} timed out after 3s — skipping`);
+    } else {
+      console.error(`Task ${taskIndex} failed:`, error.message);
+    }
+    // Pool continues — remaining tasks still execute
+  },
+});
+
+const data = await pool.run(
+  endpoints.map((url) => () => fetch(url).then((r) => r.json()))
+);
+```
+
+```typescript
+import { PromisePool } from "bytekit/async";
+
+// EN: ApiClient integration — pool option limits all requests automatically
+// ES: Integración con ApiClient — la opción pool limita todas las peticiones automáticamente
+import { ApiClient } from "bytekit";
+
+const api = new ApiClient({
+  baseUrl: "https://api.example.com",
+  pool: { concurrency: 2, timeout: 5000 },
+});
+
+// EN: At most 2 requests run concurrently, even if many are fired at once
+// ES: Como máximo 2 peticiones corren concurrentemente, aunque se lancen muchas a la vez
+const [users, posts, comments, tags] = await Promise.all([
+  api.request("/users"),
+  api.request("/posts"),
+  api.request("/comments"),
+  api.request("/tags"),
+]);
+```
+
+```javascript
+// JavaScript (CommonJS) — same API, no type annotations
+const { PromisePool, PoolTimeoutError } = require("bytekit/async");
+
+const pool = new PromisePool({ concurrency: 3, timeout: 5000 });
+
+pool.run([
+  () => fetch("https://api.example.com/users").then((r) => r.json()),
+  () => fetch("https://api.example.com/posts").then((r) => r.json()),
+]).then((results) => {
+  console.log("Results:", results);
+}).catch((err) => {
+  if (err instanceof PoolTimeoutError) {
+    console.warn("A task timed out:", err.message);
+  }
+});
+```
+
+---
+
 ## 🧩 Combining Utilities / Combinando Utilidades
 
 > **EN:** The real power of the async toolkit is composing functions together. Here are common patterns:
@@ -929,18 +1067,45 @@ const resilientSearch = debounceAsync(
 );
 ```
 
+### PromisePool + Retry / Pool + Reintento
+
+```typescript
+import { PromisePool, PoolTimeoutError, retry } from "bytekit/async";
+
+// EN: Fetch multiple URLs in parallel, each with automatic retry on failure.
+// PromisePool limits concurrency; retry handles transient errors per task.
+// ES: Fetch de múltiples URLs en paralelo, cada una con reintento automático.
+// PromisePool limita la concurrencia; retry maneja errores transitorios por tarea.
+const pool = new PromisePool({
+  concurrency: 3,
+  onError: (err, i) => console.warn(`Task ${i} ultimately failed:`, err.message),
+});
+
+const results = await pool.run(
+  urls.map((url) => () =>
+    retry(() => fetch(url).then((r) => r.json()), {
+      maxAttempts: 3,
+      baseDelay: 500,
+    })
+  )
+);
+```
+
 ---
 
 ## 📊 Comparison Table / Tabla Comparativa
 
-| Feature | `sleep` | `timeout` | `withTimeout` | `retry` | `parallel` | `sequential` | `race` | `allSettled` | `debounceAsync` | `throttleAsync` |
-|---|---|---|---|---|---|---|---|---|---|---|
-| AbortSignal | ✅ | — | — | ✅ | — | — | — | — | — | — |
-| Backoff | — | — | — | ✅ | — | — | — | — | — | — |
-| Concurrency | — | — | — | — | ✅ | — | — | — | — | — |
-| Error grouping | — | — | — | — | — | — | ✅ | ✅ | — | — |
-| Cancellation | ✅ | — | — | ✅ | — | — | — | — | ✅ | ✅ |
-| Result chaining | — | — | — | — | — | ✅ | — | — | — | — |
+| Feature | `sleep` | `timeout` | `withTimeout` | `retry` | `parallel` | `sequential` | `race` | `allSettled` | `debounceAsync` | `throttleAsync` | `PromisePool` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| AbortSignal | ✅ | — | — | ✅ | — | — | — | — | — | — | — |
+| Backoff | — | — | — | ✅ | — | — | — | — | — | — | — |
+| Concurrency | — | — | — | — | ✅ | — | — | — | — | — | ✅ |
+| Error grouping | — | — | — | — | — | — | ✅ | ✅ | — | — | — |
+| Cancellation | ✅ | — | — | ✅ | — | — | — | — | ✅ | ✅ | — |
+| Result chaining | — | — | — | — | — | ✅ | — | — | — | — | — |
+| Per-task timeout | — | — | — | — | — | — | — | — | — | — | ✅ |
+| Error isolation | — | — | — | — | — | — | — | — | — | — | ✅ |
+| Reusable | — | — | — | — | — | — | — | — | — | — | ✅ |
 
 ---
 
