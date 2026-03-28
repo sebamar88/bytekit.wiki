@@ -151,20 +151,26 @@ bytekit --ddd --domain="Payment Gateway" --port="PaymentProcessor"
 
 ```
 payment-gateway/
-├── domain/entities/.gitkeep
-├── domain/value-objects/.gitkeep
-├── domain/aggregates/.gitkeep
-├── domain/events/.gitkeep
-├── domain/repositories/.gitkeep
-├── domain/services/.gitkeep
-├── application/use-cases/.gitkeep
-├── application/dto/.gitkeep
-├── application/ports/inbound/payment-gateway-primary.port.ts
-├── application/ports/outbound/payment-processor.port.ts
-├── infrastructure/persistence/.gitkeep
-├── infrastructure/config/.gitkeep
-├── presentation/http/routes/.gitkeep
-└── presentation/http/controllers/.gitkeep
+├── domain/                         # Reglas de negocio e invariantes (Capa Central)
+│   ├── entities/                   # Objetos con identidad (ej: Payment.ts)
+│   ├── value-objects/              # Objetos sin identidad (ej: Money, Currency)
+│   ├── aggregates/                 # Conjunto de entidades tratadas como unidad
+│   ├── events/                     # Notificaciones de cambios (ej: PaymentApproved)
+│   ├── repositories/               # Interfaces (Contratos) para persistencia
+│   └── services/                   # Lógica que no pertenece a una sola entidad
+├── application/                    # Casos de uso y orquestación
+│   ├── use-cases/                  # Lógica de aplicación (ej: ProcessPayment.ts)
+│   ├── dto/                        # Objetos de transferencia de datos
+│   └── ports/                      # Definición de interfaces de comunicación
+│       ├── inbound/                # Lo que la app expone (Primary Ports)
+│       └── outbound/               # Lo que la app necesita (Secondary Ports)
+├── infrastructure/                 # Implementaciones técnicas y herramientas
+│   ├── persistence/                # Repositorios concretos (TypeORM, Prisma, etc.)
+│   └── config/                     # Variables de entorno y constantes
+└── presentation/                   # Interfaz de entrada (Drivers)
+    └── http/
+        ├── routes/                 # Definición de endpoints
+        └── controllers/            # Manejo de requests y ejecución de Use Cases
 ```
 
 ### Generated port stubs / Stubs de puertos generados
