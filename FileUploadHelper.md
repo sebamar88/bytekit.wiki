@@ -40,10 +40,12 @@ import { FileUploadHelper } from "bytekit";
 | Property / Propiedad | Type / Tipo | Default | Description (EN) | Descripción (ES) |
 |---|---|---|---|---|
 | `onProgress` | `(progress: UploadProgress) => void` | — | Callback invoked after each chunk upload | Callback invocado tras la subida de cada chunk |
-| `chunkSize` | `number` | `5 * 1024 * 1024` (5 MB) | Size of each chunk in bytes | Tamaño de cada chunk en bytes |
+| `chunkSize` | `number` | `5 * 1024 * 1024` (5 MB) | Size of each chunk in bytes. Values ≤ 0 fall back to default | Tamaño de cada chunk en bytes. Valores ≤ 0 usan el default |
 | `maxRetries` | `number` | `3` | Max retry attempts per chunk | Máximo de reintentos por chunk |
 | `timeout` | `number` | `30000` | Timeout per chunk request (ms) | Timeout por petición de chunk (ms) |
 | `headers` | `Record<string, string>` | `{}` | Custom headers for the upload request | Headers personalizados para la petición de subida |
+| `resumeFrom` | `number` | `0` | 0-based chunk index to start from, skipping prior chunks. Pass `uploadedChunks` from a failed response to resume. Negative values clamped to 0. | Índice de chunk (base 0) desde el que empezar, saltando los anteriores. Pasar `uploadedChunks` de una respuesta fallida para reanudar. Valores negativos se clampean a 0. |
+| `concurrency` | `number` | `1` | Max chunks uploaded in parallel (batched). Values < 1 clamped to 1. | Máximo de chunks en paralelo (por lotes). Valores < 1 se clampean a 1. |
 
 ### UploadProgress
 
@@ -59,10 +61,14 @@ interface UploadProgress {
 
 ```typescript
 interface UploadResponse {
-  success: boolean;    // Whether the upload completed | Si la subida se completó
-  fileId?: string;     // Unique upload ID (UUID) | ID de subida único (UUID)
-  url?: string;        // URL of the uploaded file (if returned by server) | URL del archivo subido (si el servidor lo devuelve)
-  error?: string;      // Error message on failure | Mensaje de error en caso de fallo
+  success: boolean;           // Whether the upload completed | Si la subida se completó
+  fileId?: string;            // Unique upload ID (UUID) | ID de subida único (UUID)
+  url?: string;               // URL of the uploaded file | URL del archivo subido
+  error?: string;             // Error message on failure | Mensaje de error en caso de fallo
+  uploadedChunks?: number;    // Chunks successfully sent (absolute count, includes resumeFrom offset).
+                              // On success equals totalChunks. On failure: safe to pass as next resumeFrom.
+                              // | Chunks enviados con éxito (conteo absoluto). En fallo: útil como próximo resumeFrom.
+  totalChunks?: number;       // Total chunks the file was divided into | Total de chunks en que se dividió el archivo
 }
 ```
 
@@ -163,6 +169,48 @@ const result = await FileUploadHelper.uploadFile(
       "X-Project-ID": "proj-123",
     },
     onProgress: ({ percentage }) => console.log(`${percentage}%`),
+  }
+);
+```
+
+### Resumable Upload / Subida Reanudable
+
+```typescript
+// EN: Resume an interrupted upload — pass uploadedChunks from the failed response.
+// ES: Reanudar una subida interrumpida — pasar uploadedChunks de la respuesta fallida.
+const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB
+
+let result = await FileUploadHelper.uploadFile(file, "/api/upload", {
+  chunkSize: CHUNK_SIZE,
+});
+
+while (!result.success && result.uploadedChunks !== undefined) {
+  console.warn(`Interrupted at chunk ${result.uploadedChunks}/${result.totalChunks}. Resuming…`);
+
+  result = await FileUploadHelper.uploadFile(file, "/api/upload", {
+    chunkSize: CHUNK_SIZE,
+    resumeFrom: result.uploadedChunks, // skip already-uploaded chunks
+  });
+}
+
+console.log(result.success ? "Done!" : `Failed: ${result.error}`);
+```
+
+### Concurrent Chunks with Progress / Chunks Concurrentes con Progreso
+
+```typescript
+// EN: Upload up to 3 chunks in parallel with live progress reporting.
+// ES: Subir hasta 3 chunks en paralelo con reporte de progreso en tiempo real.
+const result = await FileUploadHelper.uploadFile(
+  file,
+  "https://api.example.com/upload",
+  {
+    chunkSize: 512 * 1024, // 512 KB chunks
+    concurrency: 3,         // up to 3 parallel requests
+    onProgress: ({ loaded, total, percentage }) => {
+      progressBar.value = percentage;
+      console.log(`${(loaded / 1024 / 1024).toFixed(2)} MB / ${(total / 1024 / 1024).toFixed(2)} MB`);
+    },
   }
 );
 ```
