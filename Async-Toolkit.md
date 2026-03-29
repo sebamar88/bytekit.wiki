@@ -1095,17 +1095,252 @@ const results = await pool.run(
 
 ## 📊 Comparison Table / Tabla Comparativa
 
-| Feature | `sleep` | `timeout` | `withTimeout` | `retry` | `parallel` | `sequential` | `race` | `allSettled` | `debounceAsync` | `throttleAsync` | `PromisePool` |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| AbortSignal | ✅ | — | — | ✅ | — | — | — | — | — | — | — |
-| Backoff | — | — | — | ✅ | — | — | — | — | — | — | — |
-| Concurrency | — | — | — | — | ✅ | — | — | — | — | — | ✅ |
-| Error grouping | — | — | — | — | — | — | ✅ | ✅ | — | — | — |
-| Cancellation | ✅ | — | — | ✅ | — | — | — | — | ✅ | ✅ | — |
-| Result chaining | — | — | — | — | — | ✅ | — | — | — | — | — |
-| Per-task timeout | — | — | — | — | — | — | — | — | — | — | ✅ |
-| Error isolation | — | — | — | — | — | — | — | — | — | — | ✅ |
-| Reusable | — | — | — | — | — | — | — | — | — | — | ✅ |
+| Feature | `sleep` | `timeout` | `withTimeout` | `retry` | `parallel` | `sequential` | `race` | `allSettled` | `debounceAsync` | `throttleAsync` | `PromisePool` | `RequestQueue` | `RequestBatcher` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AbortSignal | ✅ | — | — | ✅ | — | — | — | — | — | — | — | ✅ | — |
+| Backoff | — | — | — | ✅ | — | — | — | — | — | — | — | — | — |
+| Concurrency | — | — | — | — | ✅ | — | — | — | — | — | ✅ | ✅ | — |
+| Error grouping | — | — | — | — | — | — | ✅ | ✅ | — | — | — | — | — |
+| Cancellation | ✅ | — | — | ✅ | — | — | — | — | ✅ | ✅ | — | ✅ | — |
+| Result chaining | — | — | — | — | — | ✅ | — | — | — | — | — | — | — |
+| Per-task timeout | — | — | — | — | — | — | — | — | — | — | ✅ | — | — |
+| Error isolation | — | — | — | — | — | — | — | — | — | — | ✅ | ✅ | — |
+| Reusable | — | — | — | — | — | — | — | — | — | — | ✅ | ✅ | ✅ |
+| Priority lanes | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Deduplication | — | — | — | — | — | — | — | — | — | — | — | — | ✅ |
+| Time-window batch | — | — | — | — | — | — | — | — | — | — | — | — | ✅ |
+
+---
+
+## 🔄 RequestQueue — Priority-aware Concurrency Queue
+
+> **EN:** At most `concurrency` tasks run simultaneously. Three lanes — `high`, `normal`, `low` — control execution order. Supports external `AbortSignal` cancellation per task.
+>
+> **ES:** Como máximo `concurrency` tareas se ejecutan simultáneamente. Tres carriles controlan el orden de ejecución. Soporta cancelación externa por tarea vía `AbortSignal`.
+
+### Import
+
+```typescript
+import { RequestQueue, QueueAbortError } from "bytekit/async";
+import type { RequestQueueOptions, AddOptions, QueuePriority } from "bytekit/async";
+```
+
+### API Table / Tabla de API
+
+| Member | Type | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `constructor(options)` | `(RequestQueueOptions) => RequestQueue` | Creates queue. Throws `TypeError` if `concurrency < 1`. | Crea la cola. Lanza `TypeError` si `concurrency < 1`. |
+| `add<T>(task, options?)` | `(task, AddOptions?) => Promise<T>` | Enqueues task. Task receives internal `AbortSignal`. | Encola tarea. La tarea recibe una `AbortSignal` interna. |
+| `flush()` | `() => Promise<void>` | Resolves when all queued + running tasks settle. | Resuelve cuando todas las tareas en cola y en ejecución terminan. |
+| `size` | `number` (getter) | Tasks waiting to start. | Tareas esperando comenzar. |
+| `running` | `number` (getter) | Tasks currently executing. | Tareas ejecutándose actualmente. |
+| `pending` | `number` (getter) | `size + running`. | `size + running`. |
+
+### `RequestQueueOptions`
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `concurrency` | `number` | — | Max simultaneous tasks. Required. Minimum: 1. |
+| `onError` | `(error: Error, id: string) => void` | — | Called when task rejects. Queue continues. |
+
+### `AddOptions`
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `priority` | `"high" \| "normal" \| "low"` | `"normal"` | Execution lane. High dequeues before normal; normal before low. |
+| `signal` | `AbortSignal` | — | External cancellation. Task rejects with `QueueAbortError` if aborted before start. |
+
+### `QueueAbortError`
+
+```typescript
+class QueueAbortError extends Error {
+  name: "QueueAbortError"
+}
+```
+
+Thrown when a queued task is cancelled via `AddOptions.signal`.
+
+### Usage Examples / Ejemplos de Uso
+
+#### TypeScript / ESM
+
+```typescript
+import { RequestQueue, QueueAbortError } from "bytekit/async";
+
+// ── Concurrency limit ──
+const queue = new RequestQueue({
+  concurrency: 3,
+  onError: (err, id) => console.warn(`Task ${id} failed:`, err.message),
+});
+
+const results = await Promise.all(
+  ids.map((id) => queue.add((signal) => fetch(`/api/${id}`, { signal })))
+);
+
+// ── Priority ordering ──
+const pq = new RequestQueue({ concurrency: 1 });
+let unlock: () => void;
+const blocker = pq.add((_s) => new Promise<void>((r) => { unlock = r; }));
+
+pq.add((_s) => doBackgroundSync(), { priority: "low" });
+pq.add((_s) => doAnalytics(),       { priority: "high" }); // runs first
+
+unlock!();
+await blocker;
+await pq.flush(); // waits for all to settle
+
+// ── Cancellation via AbortSignal ──
+const controller = new AbortController();
+pq.add(
+  (signal) => fetch("/api/search", { signal }),
+  { signal: controller.signal }
+).catch((err) => {
+  if (err instanceof QueueAbortError) console.log("Cancelled!");
+});
+controller.abort();
+```
+
+#### JavaScript (CJS)
+
+```javascript
+const { RequestQueue, QueueAbortError } = require("bytekit/async");
+
+const queue = new RequestQueue({ concurrency: 5 });
+
+queue
+  .add(() => fetch("/api/data").then((r) => r.json()))
+  .then((data) => console.log(data))
+  .catch((err) => {
+    if (err instanceof QueueAbortError) {
+      console.log("Cancelled");
+    }
+  });
+```
+
+---
+
+## 🗂️ RequestBatcher — Time-window Request Deduplication
+
+> **EN:** Coalesces same-key HTTP requests within a configurable time window into a single fetcher call. All callers receive the same response. Supports fixed and sliding windows, `maxSize` early flush, and custom key functions.
+>
+> **ES:** Coalece requests HTTP con la misma clave dentro de una ventana de tiempo configurable en una sola llamada al fetcher. Todos los callers reciben la misma respuesta. Soporta ventanas fijas y deslizantes, flush temprano por `maxSize`, y funciones de clave personalizadas.
+
+### Import
+
+```typescript
+import { RequestBatcher } from "bytekit/async";
+import type { BatchOptions } from "bytekit/async";
+```
+
+### API Table / Tabla de API
+
+| Member | Type | Description (EN) | Descripción (ES) |
+|---|---|---|---|
+| `constructor(options)` | `(BatchOptions) => RequestBatcher` | Creates batcher. Throws `TypeError` for invalid options. | Crea el batcher. Lanza `TypeError` para opciones inválidas. |
+| `add<T>(url, init, fetcher)` | `(string, RequestInit, fetcher) => Promise<T>` | Adds request to window. Returns promise resolving to response. | Agrega request a la ventana. Retorna promise que resuelve con la respuesta. |
+| `flush()` | `() => Promise<void>` | Forces immediate dispatch of all pending batches. | Fuerza el despacho inmediato de todos los batches pendientes. |
+| `pendingCount` | `number` (getter) | Total requests pending across all bucket keys. | Total de requests pendientes en todos los buckets. |
+
+### `BatchOptions`
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `windowMs` | `number` | — | Collection window in ms. Required. Must be > 0. |
+| `maxSize` | `number` | `Infinity` | Max requests per batch. Flushes early when reached. Must be ≥ 1. |
+| `sliding` | `boolean` | `false` | Sliding window: timer resets on each new request. |
+| `keyFn` | `(url, init) => string` | `"METHOD:url:body"` | Custom deduplication key function. |
+
+### Default Key Function / Función de Clave por Defecto
+
+The default key combines method, URL, and serialized body:
+
+```typescript
+// key = "GET:/api/users:"     (no body)
+// key = "POST:/api/items:{"id":1}"
+```
+
+Requests with different bodies get different keys and dispatch independently.
+
+### Usage Examples / Ejemplos de Uso
+
+#### TypeScript / ESM
+
+```typescript
+import { RequestBatcher } from "bytekit/async";
+
+// ── Fixed window — 5 callers → 1 fetch ──
+const batcher = new RequestBatcher({ windowMs: 50 });
+
+const [a, b, c] = await Promise.all([
+  batcher.add("/api/users", { method: "GET" }, fetch),
+  batcher.add("/api/users", { method: "GET" }, fetch),
+  batcher.add("/api/users", { method: "GET" }, fetch),
+]);
+await batcher.flush(); // dispatch immediately instead of waiting 50ms
+
+// ── Sliding window — timer resets on each add ──
+const sliding = new RequestBatcher({ windowMs: 200, sliding: true });
+
+sliding.add("/api/search", { method: "GET" }, fetch); // timer: t+200ms
+await sleep(150); // only 150ms elapsed
+sliding.add("/api/search", { method: "GET" }, fetch); // timer resets: t+350ms
+// Dispatch fires 200ms after the LAST add
+
+// ── maxSize — early flush at N requests ──
+const bounded = new RequestBatcher({ windowMs: 10_000, maxSize: 5 });
+// Dispatches immediately when the 5th request is added, no need to wait 10s
+
+// ── Custom key — group by endpoint category ──
+const custom = new RequestBatcher({
+  windowMs: 100,
+  keyFn: (url) => new URL(url).pathname.split("/")[1], // group by path segment
+});
+```
+
+#### JavaScript (CJS)
+
+```javascript
+const { RequestBatcher } = require("bytekit/async");
+
+const batcher = new RequestBatcher({ windowMs: 50, maxSize: 20 });
+
+// All three calls share the same key → one fetch
+Promise.all([
+  batcher.add("/api/items", { method: "GET" }, fetch),
+  batcher.add("/api/items", { method: "GET" }, fetch),
+  batcher.add("/api/items", { method: "GET" }, fetch),
+]).then(([r1, r2, r3]) => {
+  console.log("All got same response:", r1 === r2); // true
+});
+
+await batcher.flush();
+```
+
+### ApiClient Integration / Integración con ApiClient
+
+```typescript
+import { ApiClient } from "bytekit";
+
+// Queue: max 5 concurrent requests
+const client = new ApiClient({
+  baseUrl: "https://api.example.com",
+  queue: { concurrency: 5 },
+});
+
+// Batch: same-URL GET requests within 100ms share one fetch
+const batchedClient = new ApiClient({
+  baseUrl: "https://api.example.com",
+  batch: { windowMs: 100 },
+});
+
+// Existing pool option still works (queue takes priority if both are set)
+const legacyClient = new ApiClient({
+  baseUrl: "https://api.example.com",
+  pool: { concurrency: 3 },
+});
+```
+
+---
 
 ---
 
