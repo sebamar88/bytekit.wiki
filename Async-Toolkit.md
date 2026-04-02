@@ -1141,6 +1141,7 @@ import type { RequestQueueOptions, AddOptions, QueuePriority } from "bytekit/asy
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `concurrency` | `number` | — | Max simultaneous tasks. Required. Minimum: 1. |
+| `maxQueueSize` | `number` | `Infinity` | Maximum number of tasks allowed in the waiting queue. `add()` rejects with `TypeError` when the limit is reached. |
 | `onError` | `(error: Error, id: string) => void` | — | Called when task rejects. Queue continues. |
 
 ### `AddOptions`
@@ -1247,6 +1248,7 @@ import type { BatchOptions } from "bytekit/async";
 |---|---|---|---|
 | `windowMs` | `number` | — | Collection window in ms. Required. Must be > 0. |
 | `maxSize` | `number` | `Infinity` | Max requests per batch. Flushes early when reached. Must be ≥ 1. |
+| `maxPending` | `number` | `Infinity` | Maximum total pending requests across all buckets. `add()` rejects with `TypeError` when the limit is reached. |
 | `sliding` | `boolean` | `false` | Sliding window: timer resets on each new request. |
 | `keyFn` | `(url, init) => string` | `"METHOD:url:body"` | Custom deduplication key function. |
 
