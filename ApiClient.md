@@ -34,6 +34,7 @@ const api = new ApiClient({
     locale: "es",                     // "es" | "en" — default error language
     timeoutMs: 15000,                 // Timeout per request in ms
     logHeaders: false,                // Log headers in debug output
+    logSensitiveData: false,          // Allow raw payload logging (v3: off by default)
     redactHeaderKeys: ["authorization", "cookie", "x-api-key"],
     logger: myLogger,                 // Logger instance
     retryPolicy: {                    // See RetryPolicy wiki
@@ -73,6 +74,7 @@ const api = new ApiClient({
 | `interceptors` | `ApiClientInterceptors` | — | Request/response interceptors. |
 | `disableInterceptors` | `boolean` | `false` | Disable all interceptors globally. |
 | `logHeaders` | `boolean` | `false` | Include headers in debug logs. |
+| `logSensitiveData` | `boolean` | `false` | Allow raw request/response payload logging. Disabled by default since v3 to prevent secrets leaking into logs. Do not enable in production. |
 | `redactHeaderKeys` | `string[]` | `["authorization", "cookie", ...]` | Header keys to redact in logs. |
 | `logger` | `Logger` | — | Logger instance. |
 | `retryPolicy` | `RetryConfig` | `{ maxAttempts: 3 }` | Retry configuration. |
@@ -191,6 +193,7 @@ await api.get<Data>("/endpoint", {
 | `skipRetry` | `boolean` | Skip retry policy. |
 | `skipInterceptors` | `boolean` | Skip interceptors. |
 | `logHeaders` | `boolean` | Log headers. |
+| `logSensitiveData` | `boolean` | Allow raw payload logging for this request. Overrides client-level setting. |
 | `body` | `object \| FormData \| string \| Blob \| ArrayBuffer` | Request body. |
 
 ---
@@ -250,12 +253,18 @@ try {
         error.status;      // 401
         error.statusText;  // "Unauthorized"
         error.message;     // "Necesitas iniciar sesión para continuar."
-        error.body;        // Parsed response body
+        error.body;        // Parsed response body (raw — read directly only in controlled code)
         error.isTimeout;   // false
-        error.details;     // { status, statusText, message, body, isTimeout }
+        error.details;     // { status, statusText, message, body (sanitized), isTimeout }
     }
 }
 ```
+
+> **⚠️ v3 — Safe serialization / Serialización segura por defecto**
+>
+> **EN:** Since v3, `ApiError#toJSON()`, `ApiError#toString()`, and `ApiError#details` sanitize the response body before exposing it. Sensitive fields (tokens, passwords, cookies, API keys, etc.) are redacted and long strings are truncated. This prevents secrets from leaking into logs and telemetry. If you need the raw body for debugging, read `error.body` directly in controlled code. Do **not** log or serialize `error.body` in production.
+>
+> **ES:** Desde v3, `ApiError#toJSON()`, `ApiError#toString()` y `ApiError#details` sanean el cuerpo de la respuesta antes de exponerlo. Los campos sensibles (tokens, contraseñas, cookies, API keys, etc.) se redactan y los strings largos se truncan. Esto evita que secretos lleguen a logs y telemetría. Si necesitás el body crudo para depurar, leelo directamente en código controlado en `error.body`. No lo loguees ni lo serialices en producción.
 
 ### Mensajes de error por defecto / Default error messages
 

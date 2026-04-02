@@ -1,8 +1,8 @@
 # 🔐 CryptoUtils
 
-> **EN:** Isomorphic cryptographic utilities for hashing, encoding, encryption, and token generation. All methods are **static** — no instantiation required. Uses Web Crypto API (`SubtleCrypto`) with Node.js fallbacks.
+> **EN:** Isomorphic cryptographic utilities for hashing, encoding, encryption, and token generation. All methods are **static** — no instantiation required. Uses Web Crypto API (`SubtleCrypto`) in browsers and Node.js's built-in `crypto` module. **v3:** `hash()` and `hmac()` now throw if a secure backend is unavailable — there is no silent fallback.
 >
-> **ES:** Utilidades criptográficas isomórficas para hashing, codificación, cifrado y generación de tokens. Todos los métodos son **estáticos** — no requiere instanciación. Usa Web Crypto API (`SubtleCrypto`) con fallbacks para Node.js.
+> **ES:** Utilidades criptográficas isomórficas para hashing, codificación, cifrado y generación de tokens. Todos los métodos son **estáticos** — no requiere instanciación. Usa Web Crypto API (`SubtleCrypto`) en browsers y el módulo `crypto` nativo en Node.js. **v3:** `hash()` y `hmac()` lanzan excepción si no hay backend seguro disponible — ya no hay fallback silencioso.
 
 ---
 
@@ -40,14 +40,14 @@ import { CryptoUtils } from "bytekit";
 | Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
 |---|---|---|---|
 | `simpleHash` | `static simpleHash(str: string): string` | Fast 32-bit non-cryptographic hash (hex string) | Hash rápido no criptográfico de 32 bits (string hex) |
-| `hash` | `static hash(str: string, algorithm?: string): Promise<string>` | Cryptographic hash via SubtleCrypto (default: SHA-256) | Hash criptográfico vía SubtleCrypto (default: SHA-256) |
+| `hash` | `static hash(str: string, algorithm?: string): Promise<string>` | Cryptographic hash via SubtleCrypto (default: SHA-256). **Throws** if no secure crypto backend is available (v3+). | Hash criptográfico vía SubtleCrypto (default: SHA-256). **Lanza excepción** si no hay backend criptográfico seguro (v3+). |
 | `verifyHash` | `static verifyHash(str: string, hash: string, algorithm?: string): Promise<boolean>` | Compares a string against a hash | Compara un string contra un hash |
 
 ### 🔏 HMAC
 
 | Method / Método | Signature / Firma | Description (EN) | Descripción (ES) |
 |---|---|---|---|
-| `hmac` | `static hmac(message: string, secret: string, algorithm?: string): Promise<string>` | Creates HMAC signature (SHA-256 or SHA-512) | Crea firma HMAC (SHA-256 o SHA-512) |
+| `hmac` | `static hmac(message: string, secret: string, algorithm?: string): Promise<string>` | Creates HMAC signature (SHA-256 or SHA-512). **Throws** if no secure crypto backend is available (v3+). | Crea firma HMAC (SHA-256 o SHA-512). **Lanza excepción** si no hay backend criptográfico seguro (v3+). |
 
 ### 🔒 Encryption / Cifrado
 
@@ -68,9 +68,9 @@ import { CryptoUtils } from "bytekit";
 
 ## 🧠 How It Works / Cómo Funciona
 
-> **EN:** All methods are static and isomorphic. In browsers, they use `globalThis.crypto` (Web Crypto API). In Node.js, they fall back to the built-in `crypto` module. The `encrypt`/`decrypt` pair uses AES-256-GCM with a random 96-bit IV prepended to the ciphertext. The key is derived from the input string via SHA-256.
+> **EN:** All methods are static and isomorphic. In browsers, they use `globalThis.crypto` (Web Crypto API). In Node.js, they use the built-in `crypto` module. Since **v3**, `hash()` and `hmac()` throw an error if no secure crypto backend is present — silent fallback to weak algorithms has been removed. The `encrypt`/`decrypt` pair uses AES-256-GCM with a random 96-bit IV prepended to the ciphertext. The key is derived from the input string via SHA-256.
 >
-> **ES:** Todos los métodos son estáticos e isomórficos. En navegadores usan `globalThis.crypto` (Web Crypto API). En Node.js recurren al módulo `crypto` nativo. El par `encrypt`/`decrypt` usa AES-256-GCM con un IV aleatorio de 96 bits antepuesto al texto cifrado. La clave se deriva del string de entrada mediante SHA-256.
+> **ES:** Todos los métodos son estáticos e isomórficos. En navegadores usan `globalThis.crypto` (Web Crypto API). En Node.js usan el módulo `crypto` nativo. Desde **v3**, `hash()` y `hmac()` lanzan un error si no hay backend criptográfico seguro — se eliminó el fallback silencioso a algoritmos débiles. El par `encrypt`/`decrypt` usa AES-256-GCM con un IV aleatorio de 96 bits antepuesto al texto cifrado. La clave se deriva del string de entrada mediante SHA-256.
 
 ```
 encrypt(plaintext, key)
@@ -178,11 +178,15 @@ if (!isSame) {
 
 > **EN:**
 > - `simpleHash()` is **NOT** cryptographic — do not use it for passwords or security-sensitive operations. Use `hash()` instead.
+> - **v3 breaking change:** `hash()` now throws instead of falling back to `simpleHash()`. Ensure `crypto.subtle` (browser) or Node.js `crypto` is available before calling it.
+> - **v3 breaking change:** `hmac()` now throws instead of returning an empty string when secure crypto is unavailable.
 > - `xorEncrypt()` / `xorDecrypt()` are **DEPRECATED** and offer no real security. Use `encrypt()` / `decrypt()` (AES-256-GCM) for production.
 > - Always use `constantTimeCompare()` when comparing secrets to avoid timing side-channels.
 >
 > **ES:**
 > - `simpleHash()` **NO** es criptográfico — no usarlo para contraseñas ni operaciones sensibles. Usar `hash()` en su lugar.
+> - **Cambio de ruptura v3:** `hash()` ahora lanza excepción en vez de hacer fallback a `simpleHash()`. Asegurarse de que `crypto.subtle` (browser) o el `crypto` de Node.js esté disponible antes de llamarlo.
+> - **Cambio de ruptura v3:** `hmac()` ahora lanza excepción en vez de devolver un string vacío cuando no hay crypto seguro disponible.
 > - `xorEncrypt()` / `xorDecrypt()` están **OBSOLETOS** y no ofrecen seguridad real. Usar `encrypt()` / `decrypt()` (AES-256-GCM) en producción.
 > - Siempre usar `constantTimeCompare()` al comparar secretos para evitar side-channels de timing.
 

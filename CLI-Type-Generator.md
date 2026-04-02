@@ -33,6 +33,12 @@ bytekit --type [options] <url>
 | `--header=<key:val>` | Custom header (repeatable) | Cabecera personalizada (repetible) |
 | `--headers=<key:val>` | Alias for `--header` | Alias de `--header` |
 
+> **⚠️ v3 — HTTPS enforcement / Forzado de HTTPS**
+>
+> **EN:** Since v3, the CLI rejects remote `http://` URLs. Only `https://` is allowed for remote hosts. `http://localhost` and loopback addresses (`127.0.0.1`, `::1`) remain allowed for local development.
+>
+> **ES:** Desde v3, el CLI rechaza URLs remotas con `http://`. Solo se permite `https://` para hosts remotos. `http://localhost` y direcciones de loopback (`127.0.0.1`, `::1`) siguen permitidas para desarrollo local.
+
 ---
 
 ## Ejemplos / Examples
